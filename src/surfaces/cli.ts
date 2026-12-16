@@ -21,7 +21,11 @@ export interface ToolCliOptions<TCtx> {
 	description: string;
 	describeDb?: (opts: { db?: string; quiet?: boolean; stderr?: Writable }) => string;
 	tools: readonly SurfaceTool<TCtx>[];
-	openContext(opts: { db?: string; quiet?: boolean; stderr?: Writable }): TCtx | Promise<TCtx>;
+	openContext(
+		opts: { db?: string; quiet?: boolean; stderr?: Writable },
+		readOnly?: boolean,
+		report?: (before: number, after: number) => void,
+	): TCtx | Promise<TCtx>;
 	closeContext?: (ctx: TCtx) => void | Promise<void>;
 	commands?: {
 		help?: string;
@@ -97,6 +101,17 @@ export async function runToolCli<TCtx>(
 		...(options.commands?.plain?.map((entry) => entry.spec.command) ?? []),
 		...(options.commands?.names ?? []),
 	];
+	const allCommands = [
+		...commandNames,
+		'help',
+		'tools',
+		'describe',
+		'call',
+		'mcp',
+		'skill',
+		'migrate',
+		...options.tools.map((entry) => entry.name),
+	];
 	if (['help', '--help', '-h'].includes(command)) {
 		stdout.write(
 			`${options.bin} ${options.version}\n${options.description}\n\nUsage: ${options.bin} [--db path] <command>\n${
@@ -162,12 +177,37 @@ export async function runToolCli<TCtx>(
 		await options.commands.mcp(ctxOptions);
 		return 0;
 	}
-	const custom = await options.commands?.run?.(command, args, ctxOptions, {
-		stdin,
-		stdout,
-		stderr,
-	});
-	if (custom !== undefined) return custom;
+	const openFailure = (cause: unknown) =>
+		cause instanceof Error && 'exitCode' in cause
+			? fail(cause.message, Number(cause.exitCode))
+			: fail(String(cause), 1);
+	try {
+		if (command === 'migrate') {
+			if (hasHelp(args)) {
+				if (!quiet)
+					stdout.write(
+						`Usage: ${options.bin} [--db path] migrate\nCreate or upgrade the database schema. Schema upgrades are reported on stderr.\n`,
+					);
+			} else {
+				if (args.some((arg) => arg !== '--json' && arg !== '-j'))
+					return fail('migrate accepts no arguments');
+				const context = await options.openContext(ctxOptions, false, (before, after) => {
+					if (args.length && !quiet)
+						stdout.write(`${JSON.stringify({ ok: true, before, after })}\n`);
+				});
+				await options.closeContext?.(context);
+			}
+			return 0;
+		}
+		const custom = await options.commands?.run?.(command, args, ctxOptions, {
+			stdin,
+			stdout,
+			stderr,
+		});
+		if (custom !== undefined) return custom;
+	} catch (cause) {
+		return openFailure(cause);
+	}
 	const plain = options.commands?.plain?.find((entry) => entry.spec.command === command);
 	let plainValues: Record<string, unknown> = {};
 	if (plain) {
@@ -200,16 +240,7 @@ export async function runToolCli<TCtx>(
 	const tool = options.tools.find((tool) => normalize(tool.name) === normalize(name ?? ''));
 	if (!tool) {
 		if (command === 'call' || command === 'describe') return fail(`Unknown tool: ${name ?? ''}`);
-		const suggestion = suggestCommand(command, [
-			...commandNames,
-			'help',
-			'tools',
-			'describe',
-			'call',
-			'mcp',
-			'skill',
-			...options.tools.map((entry) => entry.name),
-		]);
+		const suggestion = suggestCommand(command, allCommands);
 		return fail(`Unknown command: ${command}.${suggestion ? ` Did you mean ${suggestion}?` : ''}`);
 	}
 	if (command === 'describe' || hasHelp(args)) {
@@ -304,12 +335,9 @@ export async function runToolCli<TCtx>(
 	}
 	let context: TCtx;
 	try {
-		context = await options.openContext(ctxOptions);
+		context = await options.openContext(ctxOptions, tool.readOnly);
 	} catch (cause) {
-		return fail(
-			cause instanceof CliUsageError ? cause.message : String(cause),
-			cause instanceof CliUsageError ? 2 : 1,
-		);
+		return openFailure(cause);
 	}
 	try {
 		const rawResult = await tool.handler(context, input as Record<string, unknown>);

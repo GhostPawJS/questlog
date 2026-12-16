@@ -21,7 +21,9 @@ console.log(read.getQuestDetail(db, quest.id));
 db.close();
 ```
 
-Callers open and close SQLite connections; the library does not open files.
+Library callers open and close their own SQLite connections.
+CLI reads and read-only MCP tools open existing databases read-only.
+Writes and `ghostpaw-questlog migrate` use WAL and create or upgrade the schema.
 For file-backed databases, enable WAL and set `busy_timeout = 5000` on each
 connection as shown above to reduce contention and wait up to five seconds for locks.
 

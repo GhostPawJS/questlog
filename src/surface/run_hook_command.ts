@@ -1,14 +1,9 @@
+import { realpathSync } from 'node:fs';
 import type { Readable, Writable } from 'node:stream';
 import type { QuestlogDb } from '../database.ts';
 import { parseHookHeaders } from '../hooks/hook_headers.ts';
-import {
-	addHook,
-	hookLabel,
-	listHooks,
-	removeHook,
-	testHook,
-	watchQuestlog,
-} from '../hooks/index.ts';
+import { hookLabelForPath } from '../hooks/hook_label.ts';
+import { addHook, listHooks, removeHook, testHook, watchQuestlog } from '../hooks/index.ts';
 import type { HookEventType } from '../hooks/types.ts';
 import { parseCliArgs } from '../surfaces/cli_args.ts';
 import { textOutput } from '../surfaces/text_output.ts';
@@ -18,7 +13,8 @@ export async function runHookCommand(
 	command: string,
 	args: string[],
 	io: { stdin: Readable; stdout: Writable; stderr: Writable },
-	open: () => Promise<QuestlogDb>,
+	open: (readOnly: boolean) => Promise<QuestlogDb>,
+	path: string,
 ): Promise<number> {
 	let db: QuestlogDb | undefined;
 	try {
@@ -59,7 +55,7 @@ export async function runHookCommand(
 		});
 		if (action === 'watch' && values.interval !== undefined && Number(values.interval) < 5)
 			throw new Error(`--interval ${values.interval} is below the minimum of 5 seconds`);
-		db = await open();
+		db = await open(action === 'list' || (action === 'label' && values.name === undefined));
 		if (
 			(action === 'remove' || action === 'test') &&
 			!listHooks(db).some((hook) => hook.id === Number(values.id))
@@ -106,7 +102,13 @@ export async function runHookCommand(
 				result = listHooks(db);
 				break;
 			case 'label':
-				result = { label: hookLabel(db, values.name as string | undefined) };
+				result = {
+					label: hookLabelForPath(
+						db,
+						values.name as string | undefined,
+						path === ':memory:' ? '' : realpathSync(path),
+					),
+				};
 				break;
 			case 'remove':
 				removeHook(db, Number(values.id));
@@ -149,6 +151,7 @@ export async function runHookCommand(
 		);
 		return 0;
 	} catch (error) {
+		if (!db && error instanceof Error && 'exitCode' in error) throw error;
 		// Input and transport errors must never echo a supplied secret or URL credentials.
 		const message = error instanceof Error ? error.message : '';
 		const safe =

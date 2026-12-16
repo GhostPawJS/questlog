@@ -165,7 +165,7 @@ test('help resolves database options and opening reports creation once', async (
 			run(['--db', 'relative.db', '--help']).stdout,
 			new RegExp(`Database: ${resolve('relative.db')}`),
 		);
-		assert.equal(run(['list']).stderr, `created ${db}\n`);
+		assert.equal(run(['add', 'First quest']).stderr, `created ${db}\n`);
 		assert.equal(run(['list']).stderr, '');
 		assert.equal(run(['--db', ':memory:', 'list']).stderr, '');
 	} finally {
@@ -338,7 +338,7 @@ test('list tags filter quests with AND semantics before the display limit', () =
 			'src/cli.ts',
 			'--db',
 			join(invalidDir, 'work.db'),
-			'list',
+			'migrate',
 		]);
 		assert.equal(invalid.status, 2);
 		assert.equal(
@@ -459,7 +459,7 @@ test('default database notice uses stderr and respects explicit selection and qu
 		const run = (args: string[], overrides = {}) =>
 			capture(['src/cli.ts', ...args], { ...env, ...overrides });
 		const db = join(dir, '.ghostpaw', 'questlog.db');
-		run(['list']);
+		run(['migrate']);
 		const normal = run(['list']);
 		assert.equal(normal.stderr, `using default db ${db}\n`);
 		for (const quiet of [run(['list', '--quiet']), run(['list'], { GHOSTPAW_QUIET: '1' })]) {

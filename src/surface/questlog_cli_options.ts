@@ -31,9 +31,13 @@ function notice(options: {
 		(options.stderr ?? process.stderr).write(`using default db ${selectedDbPath(options)}\n`);
 }
 
-async function openContext(options: Parameters<typeof notice>[0]): Promise<QuestlogDb> {
+function openContext(
+	options: Parameters<typeof notice>[0],
+	readOnly: boolean,
+	report?: (before: number, after: number) => void,
+): Promise<QuestlogDb> {
 	notice(options);
-	return openQuestlogDb(selectedDbPath(options));
+	return openQuestlogDb(selectedDbPath(options), { readOnly, stderr: options.stderr, report });
 }
 
 export const questlogCliOptions: ToolCliOptions<QuestlogDb> = {
@@ -44,11 +48,10 @@ export const questlogCliOptions: ToolCliOptions<QuestlogDb> = {
 	tools: questlogSurfaceTools,
 	describeDb: (options) =>
 		`Database: ${selectedDbPath(options)}\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.`,
-	openContext: async (options) => {
+	openContext: async (options, readOnly = false, report) => {
 		const path = selectedDbPath(options);
-		const created = path !== ':memory:' && !existsSync(path);
-		notice(options);
-		const db = await openQuestlogDb(path);
+		const created = !readOnly && !report && path !== ':memory:' && !existsSync(path);
+		const db = await openContext(options, readOnly, report);
 		if (created) process.stderr.write(`created ${path}\n`);
 		return db;
 	},
@@ -82,7 +85,7 @@ Use <command> --help.`,
 					io.stdout.write('questlog show <delivery-id> [--json]\n');
 					return 0;
 				}
-				const db = await openContext(options);
+				const db = await openContext(options, true);
 				try {
 					const delivery = listDeliveries(db, { includeDelivered: true }).find(
 						(d) => d.id === args[0],
@@ -106,7 +109,13 @@ Use <command> --help.`,
 				}
 			}
 			if (command !== 'hook' && command !== 'watch') return undefined;
-			return runHookCommand(command, args, io, () => openContext(options));
+			return runHookCommand(
+				command,
+				args,
+				io,
+				(readOnly) => openContext(options, readOnly),
+				selectedDbPath(options),
+			);
 		},
 		plain: questlogPlainCommands(),
 		guides: questlogSkills,

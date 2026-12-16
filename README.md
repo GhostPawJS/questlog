@@ -67,8 +67,8 @@ initialize-based revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
 
 ## Running inside sandboxed agent harnesses
 
-Inside a Codex CLI `--sandbox workspace-write` session, the database and its
-parent directory must be inside a writable root, including SQLite's `-wal` and
+For writes and migrations, keep the database and its parent directory inside a writable root,
+including SQLite's `-wal` and
 `-shm` side files. A default DB under `~/.ghostpaw` outside those roots can fail
 with `SQLITE_CANTOPEN` or `EPERM` (often exit 70; directory creation failures
 may exit 2), even when normal shell permissions allow access. Put the DB inside the workspace with `--db ./state/questlog.db`,
@@ -153,6 +153,15 @@ The default database is `~/.ghostpaw/questlog.db`. Override it with `--db <path>
 or `GHOSTPAW_QUESTLOG_DB`; top-level help shows the selected path. New database
 files are reported on stderr. The npm entry requires Node 24+ and exits 2 with
 an installation hint on older Node versions, including for help and version.
+
+CLI reads (`search`, `show`, `list`, `review`, `hook list` and `hook label` without
+a name) and read-only MCP tools leave the database unchanged. A missing database
+stays absent and the CLI exits 3. An outdated schema exits 1 with a migration hint.
+`due` and `manage_hooks` can change state, so they always open for writing.
+
+Writes and `ghostpaw-questlog migrate` use WAL and create or upgrade the schema.
+An upgrade prints one line on stderr. Run `questlog migrate --json` to see the
+SQLite schema versions before and after, for example `{"ok":true,"before":0,"after":64}`.
 
 ## Agent Skill
 

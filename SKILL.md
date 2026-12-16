@@ -42,7 +42,7 @@ Run tools as `ghostpaw-questlog ...`; use `~/.local/bin/ghostpaw-questlog` if it
 - Calendar inputs: dueAt/scheduledStartAt/scheduledEndAt accept epoch ms >= 1e12 (seconds rejected), ISO datetime, YYYY-MM-DD, today, tomorrow, +Nd/+Nh. Optional top-level tz selects relative local days; calendar days use UTC midnight, dueAt UTC end of day. Nest create fields under quest: {title:string, objective:string, dueAt?:number|string, scheduledStartAt?:number|string, scheduledEndAt?:number|string}. CLI: add TITLE --due tomorrow --tz Europe/Berlin.
 - Repeatables: `repeatable create --title TITLE --objective OBJECTIVE --rrule FREQ=DAILY --anchor-at ISO --tz Europe/Berlin`; `repeatable revise <id> --tz <zone|none>`. Facade create uses `repeatableQuest.tz`; update/revise uses `tz` (null clears). Zoned recurrence keeps wall-clock time across DST; no tz keeps UTC behavior.
 - Exit codes: 0 ok / 1 error / 2 usage (including missing done --outcome and invalid call input) / 3 needs input or item not found.
-- Database: `~/.ghostpaw/questlog.db`; override with `--db` or `GHOSTPAW_QUESTLOG_DB`. Default opens print `using default db <path>` to stderr; suppress with `-q` or `--quiet` or `GHOSTPAW_QUIET=1`. Use one database per project.
+- Database: `~/.ghostpaw/questlog.db`; override with `--db` or `GHOSTPAW_QUESTLOG_DB`. Default opens print `using default db <path>` to stderr; suppress with `-q` or `--quiet` or `GHOSTPAW_QUIET=1`. Use one database per project. CLI and MCP reads open it read-only. Missing databases stay absent (CLI exit 3). For an outdated schema (exit 1), run `questlog migrate`. Writes and migrations use WAL. `migrate --json` reports both schema versions.
 - `questlog --version` prints the installed version; `questlog skill --short` prints this cheat sheet.
 - `questlog skill --list` lists guides; `questlog skill webhooks` reads one.
 - Webhooks: `questlog hook add <url>`, `questlog tick --dry-run`, `questlog watch`. Read `questlog skill webhooks` for events, signing, verification, and cron setup.
@@ -54,8 +54,8 @@ Questlog manages local tasks, calendar commitments, and recurring work. Search b
 
 ### Running inside sandboxed agent harnesses
 
-Inside a Codex CLI `--sandbox workspace-write` session, the database and its
-parent directory must be inside a writable root, including SQLite's `-wal` and
+For writes and migrations, keep the database and its parent directory inside a writable root,
+including SQLite's `-wal` and
 `-shm` side files. A default DB under `~/.ghostpaw` outside those roots can fail
 with `SQLITE_CANTOPEN` or `EPERM` (often exit 70; directory creation failures
 may exit 2), even when normal shell permissions allow access. Put the DB inside the workspace with `--db ./state/questlog.db`,

@@ -5,6 +5,14 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 
 ## [Unreleased]
 
+### Added
+
+- `ghostpaw-questlog migrate` creates or upgrades the database schema; `--json` prints `{"ok":true,"before":N,"after":M}`. Write commands report an actual schema upgrade with one stderr line.
+
+### Fixed
+
+- CLI reads and read-only MCP tools open the database read-only through a verified snapshot: no directory or file creation, no WAL switch, no `-wal`/`-shm` files and no schema initialization, so reads also work on read-only files and directories. A missing database stays absent (exit 3); an outdated schema exits 1 with a `ghostpaw-questlog migrate` hint. The MCP server opens the database per call.
+
 ## [0.14.2] - 2026-11-12
 
 - Trim CLI help wording and consolidate CLI helpers and module loading; the CLI bundle stays within its existing size budget.

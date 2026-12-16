@@ -314,6 +314,12 @@ package-style barrels) so Node can load and test TypeScript directly with
 
 ## CLI operations
 
+Read commands and read-only MCP tools can use a read-only database and directory.
+A missing database stays absent (CLI exit 3). If the schema is outdated (exit 1),
+run `ghostpaw-questlog migrate`. Writes and migrations use WAL and initialize the
+schema. `migrate --json` reports `ok`, `before` and `after`. Only upgrades print
+a schema change notice on stderr.
+
 Missing quests, deliveries, and hook targets exit 3. An empty `questlog hook list`
 prints `No hooks`; `--json` returns `[]`. Delivery text timestamps use local time,
 while JSON keeps machine-readable epoch/UTC timestamps.
