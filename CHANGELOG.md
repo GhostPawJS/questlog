@@ -5,6 +5,8 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
 ### Added
 
 - `ghostpaw-questlog migrate` creates or upgrades the database schema; `--json` prints `{"ok":true,"before":N,"after":M}`. Write commands report an actual schema upgrade with one stderr line.
@@ -265,7 +267,8 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 - Semantic markers, structured tool facade, workflow skills, and usage documentation.
 - ESM and CommonJS bundles with TypeScript declarations and native Node test execution.
 
-[Unreleased]: https://github.com/GhostPawJS/questlog/compare/v0.14.2...HEAD
+[Unreleased]: https://github.com/GhostPawJS/questlog/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/GhostPawJS/questlog/compare/v0.14.2...v0.15.0
 [0.14.2]: https://github.com/GhostPawJS/questlog/compare/v0.14.1...v0.14.2
 [0.14.1]: https://github.com/GhostPawJS/questlog/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/GhostPawJS/questlog/compare/v0.13.0...v0.14.0
