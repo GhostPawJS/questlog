@@ -294,8 +294,14 @@ Set `GHOSTPAW_VERIFY=attestation` for attestation verification in `install.sh`.
 Binaries are unsigned; macOS binaries carry an ad-hoc signature. For a browser
 download on macOS, remove quarantine with
 `xattr -d com.apple.quarantine /path/to/ghostpaw-questlog`.
-Linux binaries require glibc 2.28+; use npx on Alpine.
+Linux binaries after 0.15.0 are fully static and run on any distribution, Alpine
+included; up to 0.15.0 they need glibc 2.28+. They know the time zones of the
+world themselves. macOS binaries link only libraries that are part of macOS and
+need macOS 13 or later.
 See the [binary build workflow](.github/workflows/release-binaries.yml).
+
+The Linux and macOS binaries are native code with SQLite built in, a few
+megabytes each. The Windows binary embeds Node.js and is about 105 MB.
 
 ### npx / npm (for npm-based environments)
 
@@ -317,6 +323,28 @@ import { initQuestlogTables, read, write } from '@ghostpaw/questlog';
 ```
 
 See [library usage](#quick-start). The library uses built-in `node:sqlite` with zero runtime dependencies.
+
+### OCaml library
+
+The engine itself is an OCaml library with SQLite built in; webhooks need
+libcurl. It works on the same files as the command line and the npm package. Pin
+the repository with opam, or vendor it into a dune workspace, and use the library
+`ghostpaw-questlog`:
+
+```ocaml
+let () =
+  Questlog.with_open "work.db" (fun db ->
+      let open Questlog in
+      let shop = Quest.create db ~tags:[ "home" ] ~objective:"Buy oat milk" "Go shopping" in
+      let cook = Quest.create db ~due_at:(now () +. 3_600_000.) ~objective:"Soup" "Cook" in
+      add_unlock db ~from_quest:shop.id ~to_quest:cook.id ();
+      ignore (Quest.finish db shop.id ~outcome:"Got everything");
+      List.iter
+        (fun (detail : Quest.detail) -> print_endline detail.quest.title)
+        (Quest.list db Available))
+```
+
+`lib/questlog.mli` documents every function.
 
 ## Quick Start
 
@@ -496,7 +524,7 @@ The `run_quest` tool refuses to start a quest with unmet unlock prerequisites an
 - **Intention-shaped writes.** `captureRumor`, `settleRumor`, `startQuest`, `finishQuest`, `abandonQuest` — operations that say what happened, not generic CRUD.
 - **RFC 5545 recurrence.** Standard RRULE strings for recurring work. No custom recurrence format.
 - **WoW-style markers.** Semantic marker IDs (`attention.available`, `progress.complete`, ...) computed on every read, renderable to any channel.
-- **Colocated tests.** Every non-type module has a colocated `.test.ts` file. The behavior described in docs is backed by executable coverage.
+- **One engine, tested twice.** The npm package and the native binary come from the same OCaml code and answer the same tests, next to properties and a model of all writes.
 
 ## Performance
 
@@ -558,11 +586,16 @@ import type {
 
 ```bash
 npm install
-npm test            # node:test runner
-npm run typecheck   # tsc --noEmit
-npm run lint        # biome check
-npm run build       # ESM + CJS + declarations via tsup
+npm run build         # npm package: Melange, then one bundle per entry
+npm run build:native  # native command line
+npm test              # node:test runner, on the npm package
+npm run test:native   # command-line tests, on the native binary
+npm run test:hunt     # OCaml test suites
+npm run check         # everything, as before a release
 ```
+
+The engine is written in OCaml; building it needs opam with OCaml 5.4, dune and
+Melange, see [AGENTS.md](AGENTS.md).
 
 The repo is pinned to **Node 24.14.0** via `.nvmrc` / `.node-version` / `.tool-versions` / `mise.toml` / Volta. Use whichever version manager you prefer.
 

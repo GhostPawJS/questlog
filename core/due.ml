@@ -1,18 +1,15 @@
 (** What is due soon, for consumers that take each item only once. *)
 
-type kind = Quest of int | Occurrence of int * float option  (** without a moment only if a caller made it so *)
+type kind =
+  | Quest of int
+  | Occurrence of int * float option  (** without a moment only if a caller made it so *)
 
-type item = {
-  kind : kind;
-  title : string;
-  due_at : float;
-  overdue : bool;
-  tags : string list;
-}
+type item = { kind : kind; title : string; due_at : float; overdue : bool; tags : string list }
 
 let key = function
   | Quest id -> "quest:" ^ Num.show id
-  | Occurrence (repeatable, at) -> "occurrence:" ^ Num.show repeatable ^ ":" ^ Option.fold at ~none:"null" ~some:Num.to_string
+  | Occurrence (repeatable, at) ->
+      "occurrence:" ^ Num.show repeatable ^ ":" ^ Option.fold at ~none:"null" ~some:Num.to_string
 
 (** An item as callers see it. *)
 let fields (item : item) =
@@ -134,17 +131,19 @@ let quests db ~consumer ~required ~horizon ~count ~now =
   let filter = is_free ^ Text.concat "" (List.map is_tagged required) in
   let params = (Db.of_real horizon :: consumers) @ List.map Db.of_text required in
   let first = [ Db.of_int count ] in
-  (* Two sorted lists: each branch may stop early where it follows an index. *)
+  (* Two sorted lists: the first follows its index and stops early. Without [likely], SQLite would
+     rather sort all that is not deleted. *)
   let rows =
     Db.all db
       ("SELECT * FROM (SELECT * FROM (SELECT " ^ columns
-     ^ ", COALESCE(q.due_at, q.spawned_for_at) AS selected_due FROM quests q WHERE q.deleted_at IS \
-        NULL AND q.resolved_at IS NULL AND COALESCE(q.due_at, q.spawned_for_at) <= ?" ^ filter
+     ^ ", COALESCE(q.due_at, q.spawned_for_at) AS selected_due FROM quests q WHERE \
+        likely(q.deleted_at IS NULL) AND q.resolved_at IS NULL AND COALESCE(q.due_at, \
+        q.spawned_for_at) <= ?" ^ filter
      ^ " ORDER BY COALESCE(q.due_at, q.spawned_for_at), q.id LIMIT ?) UNION ALL SELECT * FROM \
         (SELECT " ^ columns
      ^ ", l.due_at AS selected_due FROM questlines l CROSS JOIN quests q ON q.questline_id = l.id \
-        WHERE l.deleted_at IS NULL AND l.due_at <= ? AND q.deleted_at IS NULL AND q.resolved_at IS \
-        NULL AND q.due_at IS NULL AND q.spawned_for_at IS NULL" ^ filter
+        WHERE likely(l.deleted_at IS NULL) AND l.due_at <= ? AND q.deleted_at IS NULL AND \
+        q.resolved_at IS NULL AND q.due_at IS NULL AND q.spawned_for_at IS NULL" ^ filter
      ^ " ORDER BY l.due_at, q.id LIMIT ?)) ORDER BY selected_due, id LIMIT ?")
       (params @ first @ params @ first @ first)
       (fun row ->
@@ -172,8 +171,7 @@ let occurrences db (repeatable : Repeatable.t) tags ~consumer ~horizon ~count ~n
         match consumer with None -> false | Some consumer -> is_claimed db consumer (key kind)
       in
       if (not is_taken) && due_at <= horizon then (
-        found :=
-          { kind; title = repeatable.title; due_at; overdue = due_at < now; tags } :: !found;
+        found := { kind; title = repeatable.title; due_at; overdue = due_at < now; tags } :: !found;
         decr left);
       !left > 0);
   !found
@@ -212,9 +210,7 @@ let select db request ~now =
       | None ->
           let quests = quests db ~consumer ~required ~horizon ~count ~now in
           let repeatables = Repeatable.active db in
-          let tags =
-            tags db Repeatable (List.map (fun (r : Repeatable.t) -> r.id) repeatables)
-          in
+          let tags = tags db Repeatable (List.map (fun (r : Repeatable.t) -> r.id) repeatables) in
           let is_wanted names =
             let names = List.map Tag.normalize names in
             List.for_all (fun name -> List.mem name names) required

@@ -56,14 +56,17 @@ if [ -n "$TARGET" ]; then
 	OS="${TARGET%-*}"
 	ARCH="${TARGET##*-}"
 fi
-if [ "$OS" = linux ] && [ -e /etc/alpine-release ]; then
-	die "Alpine/musl is not supported: the binary needs glibc 2.28+. Use 'npx @ghostpaw/$LIB' instead."
-fi
 
 if [ -z "$VERSION" ]; then
 	URL=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
 	VERSION="${URL##*/v}"
 	if [ -z "$VERSION" ] || [ "$VERSION" = "$URL" ]; then die "could not find the latest release"; fi
+fi
+# The Linux binaries up to 0.15.0 embed Node.js and need glibc; later ones are static.
+if [ "$OS" = linux ] && [ -e /etc/alpine-release ]; then
+	case "$VERSION" in
+	0.[0-9].* | 0.1[0-4].* | 0.15.0) die "$VERSION needs glibc 2.28+, which Alpine lacks. Use 'npx @ghostpaw/$LIB' instead." ;;
+	esac
 fi
 ASSET="$BIN-$VERSION-$OS-$ARCH.tar.gz"
 BASE="${GHOSTPAW_BASE_URL:-https://github.com/$REPO/releases/download/v$VERSION}"
@@ -92,14 +95,19 @@ fi
 
 tar -xzf "$TMP/$ASSET" -C "$TMP" "$BIN"
 mkdir -p "$DIR"
-mv "$TMP/$BIN" "$DIR/$BIN"
-chmod 755 "$DIR/$BIN"
+chmod 755 "$TMP/$BIN"
+# Tried next to its destination, as programs may be forbidden to run from the temporary folder.
+NEW="$DIR/.$BIN.$$"
+trap 'rm -rf "$TMP" "$NEW"' EXIT INT TERM
+mv "$TMP/$BIN" "$NEW"
+RUNS=$("$NEW" --version) || die "the binary does not run on this system; nothing was installed"
+mv -f "$NEW" "$DIR/$BIN"
 if { [ ! -e "$DIR/questlog" ] && [ ! -L "$DIR/questlog" ]; } || { [ -L "$DIR/questlog" ] && [ "$(readlink "$DIR/questlog")" = "$BIN" ]; }; then
 	ln -sf "$BIN" "$DIR/questlog"
 else
 	say "Skipping $DIR/questlog: an existing command is already there"
 fi
-say "Installed $DIR/$BIN $("$DIR/$BIN" --version)"
+say "Installed $DIR/$BIN $RUNS"
 case ":$PATH:" in
 *":$DIR:"*) ;;
 *) say "Add $DIR to your PATH to run $BIN" ;;

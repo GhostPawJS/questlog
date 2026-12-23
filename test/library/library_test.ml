@@ -40,7 +40,8 @@ let%test_unit "a quest goes from open to finished" =
       let started = Quest.start db ~now:(now +. 1.) quest.id in
       check "started" (started.started_at = Some (now +. 1.));
       check "effort" ((Quest.log_effort db ~now quest.id 90.).effort_seconds = 90.);
-      check "finished" ((Quest.finish db ~now quest.id ~outcome:"Got it").success = Some true);
+      check "finished"
+        ((Quest.finish db ~now:(now +. 2.) quest.id ~outcome:"Got it").success = Some true);
       let detail = Quest.get db ~now quest.id in
       check "rewards wait" (detail.state = Done && detail.marker = Some Complete);
       let reward = List.hd detail.rewards in
@@ -266,3 +267,41 @@ let%test_unit "the example of the documentation" =
       add_unlock db ~from_quest:shop.id ~to_quest:cook.id ();
       ignore (Quest.finish db shop.id ~outcome:"Got everything");
       check "what is left" (titles (Quest.list db Available) = [ "Cook" ]))
+
+let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock held for a while]" =
+  let folder = Filename.temp_dir "questlog-library" "" in
+  let path = Filename.concat folder "work.db" in
+  with_open path (fun holder ->
+      let kept = quest holder "First" and other = quest holder "Second" in
+      let is_held = Atomic.make false in
+      let waiting =
+        List.map
+          (fun write ->
+            Domain.spawn (fun () ->
+                with_open path (fun db ->
+                    while not (Atomic.get is_held) do
+                      Domain.cpu_relax ()
+                    done;
+                    write db)))
+          [
+            (fun db -> add_unlock db ~from_quest:kept.id ~to_quest:other.id ());
+            (fun db -> ignore (Quest.log_effort db ~now kept.id 5.));
+            (fun db -> Quest.tag db ~now other.id [ "late" ]);
+          ]
+      in
+      let start = Unix.gettimeofday () in
+      transaction holder (fun () ->
+          ignore (quest holder "Third");
+          Atomic.set is_held true;
+          (* Collecting garbage needs every domain that runs OCaml code. *)
+          while Unix.gettimeofday () -. start < 0.2 do
+            ignore (Sys.opaque_identity (List.init 1000 string_of_int))
+          done);
+      check "the holder was not stopped" (Unix.gettimeofday () -. start < 1.5);
+      List.iter Domain.join waiting;
+      check "all have written"
+        (blockers holder other.id = [ kept.id ]
+        && (Quest.get holder kept.id).quest.effort_seconds = 5.
+        && (Quest.get holder other.id).tag_names = [ "late" ]));
+  Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
+  Sys.rmdir folder

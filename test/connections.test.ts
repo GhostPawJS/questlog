@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
@@ -103,4 +104,22 @@ test('a stand-in for DatabaseSync that only knows rows as objects gives the same
 		];
 	});
 	assert.deepEqual(answers[1], answers[0]);
+});
+
+test('timers may be numbers, as in browsers', () => {
+	const script = `
+		let last = 0;
+		globalThis.setTimeout = () => ++last;
+		globalThis.clearTimeout = () => {};
+		const { initQuestlogTables, read, write } = await import(${JSON.stringify(new URL('../dist/index.js', import.meta.url).href)});
+		const { DatabaseSync } = await import('node:sqlite');
+		const db = new DatabaseSync(':memory:');
+		initQuestlogTables(db);
+		const quest = write.createQuest(db, { title: 'Tea', objective: 'Make it' });
+		write.finishQuest(db, quest.id, 'Hot');
+		console.log(read.getQuestDetail(db, quest.id).state, last > 0);`;
+	const run = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+		encoding: 'utf8',
+	});
+	assert.equal(run.stdout.trim(), 'done true', run.stderr);
 });

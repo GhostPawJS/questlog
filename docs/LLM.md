@@ -23,9 +23,9 @@ stack for reliable LLM behavior.
 
 The AI-facing runtime surfaces are all exported directly from the library:
 
-- `src/soul.ts`: thinking foundation
-- `src/tools/`: action surface
-- `src/skills/`: reusable workflow guidance
+- `soul`: thinking foundation
+- `tools`: action surface
+- `skills`: reusable workflow guidance
 
 At the package root, they are grouped as sibling namespaces:
 
@@ -88,7 +88,7 @@ The currently exported principles are:
 
 The tools are the action surface.
 
-Questlog exposes a dedicated LLM-oriented tool facade under `src/tools/`. This
+Questlog exposes a dedicated LLM-oriented tool facade as `tools`. This
 surface is additive: it does not replace the lower-level domain API, but it
 packages Questlog into a smaller, clearer, runtime-ready contract for agent
 systems. The count is deliberately small — [tool selection accuracy degrades
@@ -122,14 +122,14 @@ interface QuestlogToolDefinition<TInput, TResult> {
 }
 ```
 
-The canonical registry lives in `src/tools/tool_registry.ts` and is surfaced at
+The canonical registry lives in `core/tools.ml` and is surfaced at
 the package root through `tools`:
 
 - `tools.questlogTools`
 - `tools.listQuestlogToolDefinitions()`
 - `tools.getQuestlogToolByName()`
 
-The public API reconciliation table is exported from `src/tools/tool_mapping.ts`
+The public API reconciliation table is exported
 as `tools.questlogToolMappings`.
 
 The tool layer is designed to make four things cheap for the model:
@@ -187,7 +187,7 @@ For `run_quest` with `action: "start"`, unmet unlock prerequisites return an `in
 
 The skills are the workflow layer.
 
-Questlog ships a built-in runtime skill surface under `src/skills/`. These
+Questlog ships a built-in runtime skill surface as `skills`. These
 skills describe reusable operating patterns for common task-management and
 calendar-management situations.
 
@@ -218,7 +218,7 @@ The skill `content` references the tool facade directly and teaches:
 - how to interpret outcomes
 - how to handle clarifications, no-ops, and failures
 
-The registry lives in `src/skills/skill_registry.ts` and is surfaced at the
+The registry lives in `core/guides.ml` and is surfaced at the
 package root through `skills`:
 
 - `skills.questlogSkills`

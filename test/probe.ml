@@ -47,6 +47,15 @@ let answer = function
               times := Num.to_string time :: !times;
               true);
           String.concat "," (List.rev !times))
+  | "zone" :: name :: times -> (
+      match Zones.find (of_hex name) with
+      | None -> "none"
+      | Some zone ->
+          let show time =
+            let time = float_of_string time in
+            Printf.sprintf "%.0f %s" (Zones.offset zone time) (Zones.label zone time)
+          in
+          String.concat "," (List.map show times))
   | [ "url"; text ] -> (
       match Url.parse (of_hex text) with
       | None -> "none"

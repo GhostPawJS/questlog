@@ -5,6 +5,30 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 
 ## [Unreleased]
 
+### Added
+
+- An OCaml library, `ghostpaw-questlog`, with the module `Questlog`.
+
+### Changed
+
+- The engine is written in OCaml. The npm package is transpiled from it and keeps its API, types, `node:sqlite` storage and zero runtime dependencies. Commands, output, MCP replies and stored data are unchanged but for the points below.
+- The Linux and macOS binaries are native executables of a few megabytes with SQLite built in and start in about 10 ms. Linux binaries are static and also run on Alpine and other musl systems. The Windows binary still embeds Node.js.
+- Lists, reviews, `due` and `tick` are many times faster on large databases.
+- `show rumor:1`, `show questline:1` and `show repeatable:1` print the item itself.
+- Tool inputs that cannot be decoded are reported as invalid input instead of an internal error.
+- `watch` ends when nobody reads its output any more.
+- The native binaries send webhooks through libcurl and, like the npm package, use no proxy. In host names outside ASCII they only fold case and full-width letters.
+- Building from source needs opam with OCaml 5.4, dune and Melange.
+
+### Fixed
+
+- Lists and `tick` work with more than 32,766 quests instead of failing with "too many SQL variables".
+- Creating or tagging with names that differ only in case or blanks no longer fails with a constraint error.
+- A refused change to the rewards of a repeatable quest leaves the old ones in place.
+- A search that contains a zero byte finds what the words around it match instead of failing.
+- Following a repeatable quest beyond the year 9999, for example up to a time in microseconds, is refused instead of creating quests without end.
+- A day that a time zone skipped no longer yields two occurrences at the same instant.
+
 ## [0.15.0] - 2026-12-22
 
 ### Added

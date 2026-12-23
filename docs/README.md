@@ -2,8 +2,8 @@
 
 This folder is the operator and implementer manual for Questlog.
 
-The source of truth for the actual SQLite schema lives in code under the various
-`init_*_tables.ts` files in `src/`. These docs intentionally do not repeat
+The source of truth for the actual SQLite schema lives in code, in
+`core/schema.ml`. These docs intentionally do not repeat
 column-by-column schema detail. Instead, they explain what each concept is for,
 why it exists, how it is meant to be used, and which operation shapes fit it.
 
@@ -211,7 +211,7 @@ That keeps system truth aligned with what actually happened.
 - package root namespaces: `read`, `write`, `tools`, `skills`, `soul`, `markers`
 - `read.*`: read-oriented direct-code surface
 - `write.*`: write-oriented direct-code surface
-- `src/tools/index.ts`: additive LLM-oriented tool facade with runtime metadata, JSON-Schema-compatible input schemas, and adapter helpers
+- `tools.*`: additive LLM-oriented tool facade with runtime metadata, JSON-Schema-compatible input schemas, and adapter helpers
 - `read.searchQuestlog(db, query)`: cross-entity full-text search
 
 If you need exact public calls for a specific concept, use the corresponding
@@ -274,16 +274,11 @@ and recurring-work practitioners keep reaching the same conclusion:
 
 ## Code Source Of Truth
 
-- `src/init_questlog_tables.ts`: schema composition
-- `src/rumors/init_rumor_tables.ts`
-- `src/questlines/init_questline_tables.ts`
-- `src/quests/init_quest_tables.ts`
-- `src/repeatable_quests/init_repeatable_quest_tables.ts`
-- `src/unlocks/init_unlock_tables.ts`
-- `src/rewards/init_reward_tables.ts`
-- `src/tags/init_tag_tables.ts`
+- `core/schema.ml`: tables, indexes, triggers and upgrades
+- `core/rumor.ml`, `questline.ml`, `quest.ml`, `repeatable.ml`, `unlock.ml`, `reward.ml`, `tag.ml`: what each entity does
+- `core/recurrence.ml`: recurrence rules; `core/due.ml`: what is due; `core/tick.ml`: webhooks
 
-Read those files when you need exact table shape, constraints, or index detail.
+Read the schema when you need exact table shape, constraints, or index detail.
 
 ## Explicit Non-Goals
 
@@ -304,13 +299,9 @@ Read those files when you need exact table shape, constraints, or index detail.
 
 ## Quality Bar
 
-The codebase has colocated tests for every non-type module under `src/`, so the
-behavior described in these docs is backed by executable coverage rather than
-just prose.
-
-Relative imports in source use explicit `.ts` specifiers (and `*/index.ts` for
-package-style barrels) so Node can load and test TypeScript directly with
-`--experimental-strip-types`, without a separate TypeScript execution shim.
+The engine is one OCaml code base, built natively and for Node.js. The tests in
+`test/` run against the npm package, the command-line ones against the native
+binary as well, and `test/hunt/` compares the engine with plain models of itself.
 
 ## CLI operations
 

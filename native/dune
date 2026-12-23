@@ -2,7 +2,9 @@
 
 (copy_files# ../core/*.ml)
 
-(copy_files# ../vendor/sqlite/sqlite3.{c,h})
+; Included by questlog_db.c.
+
+(copy_files ../vendor/sqlite/sqlite3.{c,h})
 
 (rule
  (targets target.ml)
@@ -16,7 +18,7 @@
 (rule
  (with-stdout-to
   system_libraries.sexp
-  (run ocaml %{dep:gen/system_libraries.ml})))
+  (run ocaml %{dep:gen/system_libraries.ml} %{env:QUESTLOG_STATIC=0})))
 
 (library
  (name questlog_engine)
@@ -28,20 +30,12 @@
   (:include system_libraries.sexp))
  (foreign_stubs
   (language c)
-  (names questlog_db questlog_host questlog_http)
+  (names questlog_db)
+  (extra_deps sqlite3.c sqlite3.h)
   (flags
-   (:standard -O3 -Wall)))
- (foreign_stubs
-  (language c)
-  (names questlog_number)
-  (flags
-   (:standard -O2 -ffp-contract=on)))
- (foreign_stubs
-  (language c)
-  (names sqlite3)
-  (flags
-   (-O2
-    -w
+   (:standard
+    -O3
+    -Wall
     -DSQLITE_ENABLE_FTS5
     -DSQLITE_THREADSAFE=2
     -DSQLITE_DQS=0
@@ -56,4 +50,14 @@
     -DSQLITE_OMIT_SHARED_CACHE
     -DSQLITE_USE_ALLOCA
     -DHAVE_USLEEP
-    -DHAVE_LOCALTIME_R))))
+    -DHAVE_LOCALTIME_R)))
+ (foreign_stubs
+  (language c)
+  (names questlog_host questlog_http)
+  (flags
+   (:standard -O3 -Wall)))
+ (foreign_stubs
+  (language c)
+  (names questlog_number)
+  (flags
+   (:standard -O2 -ffp-contract=on))))

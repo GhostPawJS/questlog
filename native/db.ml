@@ -18,12 +18,15 @@ external last_rowid : handle -> int = "questlog_db_rowid" [@@noalloc]
 external changes : handle -> int = "questlog_db_changes" [@@noalloc]
 external sqlite_idle : handle -> bool = "questlog_db_idle" [@@noalloc]
 external int : row -> col -> int = "questlog_col_int" [@@noalloc]
-external real : row -> (col[@untagged]) -> (float[@unboxed]) = "questlog_no_bytecode" "questlog_col_real" [@@noalloc]
+
+external real : row -> (col[@untagged]) -> (float[@unboxed])
+  = "questlog_no_bytecode" "questlog_col_real"
+[@@noalloc]
+
 external text : row -> col -> string = "questlog_col_text"
 external is_null : row -> col -> bool = "questlog_col_null" [@@noalloc]
 
 type cached = { statement : statement; mutable busy : bool }
-
 
 type t = {
   handle : handle;
@@ -40,7 +43,14 @@ type mode = Write | Read
 
 let connect path mode =
   let handle = sqlite_open path (match mode with Write -> 0 | Read -> 1) in
-  { handle; statements = Hashtbl.create 32; depth = 0; patient = false; running = 0; is_open = true }
+  {
+    handle;
+    statements = Hashtbl.create 32;
+    depth = 0;
+    patient = false;
+    running = 0;
+    is_open = true;
+  }
 
 let open_write path = connect path Write
 let open_read path = connect path Read
@@ -165,42 +175,12 @@ let change db sql params =
 (** Has write transactions wait for other processes; for connections that questlog opened itself. *)
 let be_patient db = db.patient <- true
 
-(** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
-    savepoints. *)
 let attempt db body =
-  let depth = db.depth in
-  let savepoint = "questlog_" ^ string_of_int depth in
-  let undo () =
-    if depth = 0 then exec db "ROLLBACK"
-    else (
-      exec db ("ROLLBACK TO SAVEPOINT " ^ savepoint);
-      exec db ("RELEASE SAVEPOINT " ^ savepoint))
-  in
-  if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else if db.patient then Patience.run (exec db) "BEGIN IMMEDIATE"
-  else exec db "BEGIN IMMEDIATE";
-  db.depth <- depth + 1;
-  match
-    let keep = body () in
-    if keep then exec db (if depth = 0 then "COMMIT" else "RELEASE SAVEPOINT " ^ savepoint)
-    else undo ();
-    keep
-  with
-  | keep ->
-      db.depth <- depth;
-      keep
-  | exception error ->
-      (try undo () with _ -> ());
-      db.depth <- depth;
-      Fault.rethrow error
+  Nesting.attempt ~exec:(exec db) ~is_patient:db.patient ~depth:db.depth
+    ~set_depth:(fun depth -> db.depth <- depth)
+    body
 
-let transaction db body =
-  let result = ref None in
-  ignore
-    (attempt db (fun () ->
-         result := Some (body ());
-         true));
-  Option.get !result
+let transaction db body = Nesting.transaction (attempt db) body
 
 (** Runs [body] so that it takes effect completely or not at all, also where the caller has a
     transaction of its own open. *)

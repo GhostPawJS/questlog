@@ -68,7 +68,7 @@ let conditions filter =
           [ Db.of_text normalized ] ))
       (Tag.distinct filter.tag_names)
   in
-  (if filter.include_deleted then [] else [ ("q.deleted_at IS NULL", []) ])
+  (if filter.include_deleted then [] else [ ("likely(q.deleted_at IS NULL)", []) ])
   @ (match filter.questline_id with
     | None -> []
     | Some id -> [ ("q.questline_id = ?", [ Db.of_int id ]) ])
@@ -89,8 +89,8 @@ let complete db rows ~now =
     Ids.group db (sql_before ^ condition ^ sql_after) params key read
   in
   let tags =
-    among "qt.quest_id" "SELECT qt.quest_id, t.name FROM quest_tags qt JOIN tags t ON t.id = \
-                         qt.tag_id WHERE "
+    among "qt.quest_id"
+      "SELECT qt.quest_id, t.name FROM quest_tags qt JOIN tags t ON t.id = qt.tag_id WHERE "
       " AND qt.deleted_at IS NULL AND t.deleted_at IS NULL ORDER BY qt.quest_id, t.name" c_owner
       (fun row -> Db.text row c_name)
   in
@@ -113,9 +113,8 @@ let complete db rows ~now =
       let state = Quest.state quest and rewards = rewards quest.id in
       let deferred = match quest.not_before_at with Some at -> at > now | None -> false in
       let available =
-        Option.is_none quest.deleted_at
-        && Option.is_none quest.resolved_at
-        && (not deferred) && not blocked
+        Option.is_none quest.deleted_at && Option.is_none quest.resolved_at && (not deferred)
+        && not blocked
       in
       let unclaimed =
         List.exists (fun (reward : Reward.t) -> Option.is_none reward.claimed_at) rewards
@@ -133,7 +132,8 @@ let complete db rows ~now =
       })
     rows
 
-(** Quests of a view, the newest first. *)
+(** Quests of a view, the newest first. SQLite takes few rows for being not deleted, and an index in
+    the wanted order for a gain: [likely] and the plus lead it to the index of the view. *)
 let list db view filter ~now =
   let conditions = conditions filter @ [ condition view ~now ] in
   let rows =
@@ -143,7 +143,7 @@ let list db view filter ~now =
      ^ " AS blocked FROM quests q LEFT JOIN questlines ql ON ql.id = q.questline_id AND \
         ql.deleted_at IS NULL WHERE "
       ^ Text.concat " AND " (List.map fst conditions)
-      ^ " ORDER BY q.created_at DESC, q.id DESC")
+      ^ " ORDER BY +q.created_at DESC, q.id DESC")
       (List.concat_map snd conditions)
       (fun row -> (Quest.of_row row, Db.real_opt row c_effective, Db.int row c_blocked = 1))
   in

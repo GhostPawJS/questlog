@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the macOS executable for this machine: sh scripts/release/macos.sh <output directory>
-# It links nothing but libSystem, which macOS does not allow linking statically.
+# It links nothing but libSystem and the libcurl that is part of macOS.
 set -eu
 out="$1/ghostpaw-questlog"
 opam exec -- dune build --profile release ./bin/main.exe
@@ -9,7 +9,7 @@ rm -f "$out"
 strip -o "$out" _build/default/bin/main.exe
 chmod 755 "$out"
 codesign --sign - --force "$out"
-if otool -L "$out" | tail -n +2 | grep -v /usr/lib/libSystem; then
+if otool -L "$out" | tail -n +2 | grep -v -e /usr/lib/libSystem -e /usr/lib/libcurl; then
 	echo "macos.sh: unexpected library dependency" >&2
 	exit 1
 fi

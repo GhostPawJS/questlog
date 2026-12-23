@@ -20,6 +20,12 @@ const load = (directory, file) => import(pathToFileURL(resolve(directory, file))
 const HOUR = 3_600_000;
 const start = Date.now();
 
+/** 0.15.0 cannot list more than 32,766 quests. */
+const tolerate = (error) => {
+	if (!/too many SQL variables/.test(error.message)) throw error;
+	return [Number.NaN, Number.NaN];
+};
+
 /** One database for all, written by the reference: its own schema is what users have. */
 async function seed(path) {
 	const { initQuestlogTables, write, hooks } = await load(reference, 'index.js');
@@ -55,14 +61,19 @@ async function seed(path) {
 					: {}),
 			...(random() < 0.05 ? { scheduledStartAt: created, scheduledEndAt: created + HOUR } : {}),
 			tags: [
-				...new Set([...(random() < 0.6 ? [pick(names)] : []), ...(i % 500 === 5 ? ['rare'] : []), 'all']),
+				...new Set([
+					...(random() < 0.6 ? [pick(names)] : []),
+					...(i % 500 === 5 ? ['rare'] : []),
+					'all',
+				]),
 			],
 			...(random() < 0.1 ? { rewards: [{ kind: 'xp', name: 'Points', quantity: 5 }] } : {}),
 		});
 		if (random() < 0.1 && i > 1) write.addUnlock(db, i - 1, i, created);
 		if (i % 10 < 3) write.finishQuest(db, quest.id, 'Done', created + HOUR);
 		else if (i % 10 === 4) write.startQuest(db, quest.id, created + HOUR);
-		if (i % 10 === 0) write.captureRumor(db, { title: `Heard of ${pick(nouns)} ${i}`, now: created });
+		if (i % 10 === 0)
+			write.captureRumor(db, { title: `Heard of ${pick(nouns)} ${i}`, now: created });
 	}
 	for (let i = 0; i < 20; i++)
 		write.createRepeatableQuest(db, {
@@ -75,7 +86,8 @@ async function seed(path) {
 		});
 	write.spawnDueRepeatableQuests(db, start - 5 * 24 * HOUR);
 	hooks.addHook(db, { url: 'https://hooks.example/a' });
-	await hooks.tickQuestlog(db, { fetch: async () => new Response(null, { status: 204 }) });
+	const fetch = async () => new Response(null, { status: 204 });
+	await hooks.tickQuestlog(db, { fetch }).catch(tolerate);
 	db.close();
 }
 
@@ -151,12 +163,10 @@ async function node(directory, path) {
 		},
 		async time(name, i) {
 			const [before, start] = [process.cpuUsage(), performance.now()];
-			// 0.15.0 cannot list more than 32,766 quests.
 			try {
 				await operations[name](i);
 			} catch (error) {
-				if (!/too many SQL variables/.test(error.message)) throw error;
-				return [Number.NaN, Number.NaN];
+				return tolerate(error);
 			}
 			const used = process.cpuUsage(before);
 			return [(used.user + used.system) / 1000, performance.now() - start];

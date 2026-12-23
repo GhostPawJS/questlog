@@ -31,7 +31,9 @@ export function dump(path) {
 			)
 			.all()
 			.map((row) => row.name);
+		const has = db.prepare('SELECT 1 FROM sqlite_master WHERE name = ?');
 		const indexed = (table) =>
+			has.get(table) &&
 			all(
 				`SELECT rowid, rank FROM ${table} WHERE ${table} MATCH 'a* OR d* OR t* OR c* OR r*' ORDER BY rowid`,
 			);

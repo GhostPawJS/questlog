@@ -3,7 +3,8 @@
 type kind = Quest | Rumor
 type hit = { kind : kind; id : int; title : string; snippet : string; marker : Marker.t option }
 
-let quote text = "\"" ^ Text.replace_all text "\"" "\"\"" ^ "\""
+(* FTS5 stops reading at a zero byte, which is a gap between words like any other. *)
+let quote text = "\"" ^ Text.replace_all (Text.replace_all text "\000" " ") "\"" "\"\"" ^ "\""
 
 (** What FTS5 is asked: every word, a phrase in double quotes, or [raw] syntax as it is. *)
 let expression text ~raw =
@@ -16,9 +17,9 @@ let expression text ~raw =
 let c_id = Db.col 0 "id"
 let c_title = Db.col 1 "title"
 let c_snippet = Db.col 2 "snippet"
+
 (* Without details, a rumor has the word null here. *)
 let snippet row = Option.value (Db.text_opt row c_snippet) ~default:"null"
-
 let c_started = Db.col 3 "started_at"
 let c_resolved = Db.col 4 "resolved_at"
 let c_success = Db.col 5 "success"
@@ -45,7 +46,9 @@ let quests db expression ~now =
           ~resolved_at:(Db.real_opt row c_resolved)
           ~success:(Option.map (fun value -> value = 1) (Db.int_opt row c_success))
       in
-      let deferred = match Db.real_opt row c_not_before with Some at -> at > now | None -> false in
+      let deferred =
+        match Db.real_opt row c_not_before with Some at -> at > now | None -> false
+      in
       let blocked = Db.int row c_blocked = 1 in
       let available = state = Open && (not deferred) && not blocked in
       let unclaimed = Db.int row c_unclaimed = 1 in

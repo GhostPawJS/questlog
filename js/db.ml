@@ -10,7 +10,8 @@ type outcome
 external exec : t -> string -> unit = "exec" [@@mel.send]
 external close : t -> unit = "close" [@@mel.send]
 
-(** Rows as arrays take half the time of objects; a stand-in for [DatabaseSync] may not know them. *)
+(** Rows as arrays take half the time of objects; a stand-in for [DatabaseSync] may not know them.
+*)
 let prepare : t -> string -> statement =
   [%mel.raw
     {js|(db, sql) => {
@@ -62,14 +63,16 @@ external text_opt : row -> col -> string option = "" [@@mel.get_index] [@@mel.re
 type 'a weak
 
 external weak : statement -> statement weak = "WeakRef" [@@mel.new]
-external deref : statement weak -> statement option = "deref" [@@mel.send] [@@mel.return undefined_to_opt]
 
-(** The prepared statements of a connection. A statement keeps its connection alive, so they are held
-    weakly, and for real only while the connection is among those {!in_use}. *)
+external deref : statement weak -> statement option = "deref"
+[@@mel.send] [@@mel.return undefined_to_opt]
+
 type cache = {
   known : (string, statement weak) Tbl.t;
   mutable held : (string, statement) Tbl.t option;
 }
+(** The prepared statements of a connection. A statement keeps its connection alive, so they are
+    held weakly, and for real only while the connection is among those {!in_use}. *)
 
 type caches
 
@@ -153,7 +156,9 @@ let all db sql params read =
   in
   List.rev (collect 0 [])
 
-let iter db sql params visit = Array.iter (fun row -> visit (values row)) (with_statement db sql params rows)
+let iter db sql params visit =
+  Array.iter (fun row -> visit (values row)) (with_statement db sql params rows)
+
 let run db sql params = ignore (with_statement db sql params execute)
 let insert db sql params = to_number (last_rowid (with_statement db sql params execute))
 let change db sql params = to_number (changes (with_statement db sql params execute))
@@ -179,42 +184,12 @@ let be_patient db = add_to patients db
 
 let is_patient db = is_among patients db
 
-(** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
-    savepoints. *)
 let attempt db body =
   let depth = Option.value (depth_of depths db) ~default:0 in
-  let savepoint = "questlog_" ^ string_of_int depth in
-  let undo () =
-    if depth = 0 then exec db "ROLLBACK"
-    else (
-      exec db ("ROLLBACK TO SAVEPOINT " ^ savepoint);
-      exec db ("RELEASE SAVEPOINT " ^ savepoint))
-  in
-  if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else if is_patient db then Patience.run (exec db) "BEGIN IMMEDIATE"
-  else exec db "BEGIN IMMEDIATE";
-  set_depth depths db (depth + 1);
-  match
-    let keep = body () in
-    if keep then exec db (if depth = 0 then "COMMIT" else "RELEASE SAVEPOINT " ^ savepoint)
-    else undo ();
-    keep
-  with
-  | keep ->
-      set_depth depths db depth;
-      keep
-  | exception error ->
-      (try undo () with _ -> ());
-      set_depth depths db depth;
-      Fault.rethrow error
+  Nesting.attempt ~exec:(exec db) ~is_patient:(is_patient db) ~depth
+    ~set_depth:(set_depth depths db) body
 
-let transaction db body =
-  let result = ref None in
-  ignore
-    (attempt db (fun () ->
-         result := Some (body ());
-         true));
-  Option.get !result
+let transaction db body = Nesting.transaction (attempt db) body
 
 (** Runs [body] so that it takes effect completely or not at all, also where the caller has a
     transaction of its own open. *)
@@ -251,7 +226,9 @@ let sqlite_open : string -> bool -> t =
 	return new sqlite.DatabaseSync(path, { readOnly });
 }|}]
 
-let file_url : string -> string = [%mel.raw "path => process.getBuiltinModule('node:url').pathToFileURL(path).href"]
+let file_url : string -> string =
+  [%mel.raw "path => process.getBuiltinModule('node:url').pathToFileURL(path).href"]
+
 let open_write path = sqlite_open path false
 let open_read path = sqlite_open path true
 

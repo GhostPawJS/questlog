@@ -68,7 +68,8 @@ let get db id =
   match
     Db.one db
       ("SELECT " ^ columns ^ " FROM repeatable_quests WHERE id = ? AND deleted_at IS NULL")
-      [ Db.of_int id ] of_row
+      [ Db.of_int id ]
+      of_row
   with
   | Some repeatable -> repeatable
   | None -> Check.missing "Repeatable quest" id
@@ -125,8 +126,8 @@ let create db draft ~now =
         Db.insert db
           "INSERT INTO repeatable_quests (questline_id, title, objective, tz, rrule, anchor_at, \
            not_before_offset_seconds, due_offset_seconds, scheduled_start_offset_seconds, \
-           scheduled_end_offset_seconds, all_day, estimate_seconds, created_at, updated_at) \
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+           scheduled_end_offset_seconds, all_day, estimate_seconds, created_at, updated_at) VALUES \
+           (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
           [
             Db.of_int_opt draft.new_questline_id;
             Db.of_text title;
@@ -148,7 +149,6 @@ let create db draft ~now =
       if not (List.is_empty draft.rewards) then Reward.replace db Repeatable id draft.rewards ~now;
       get db id)
 
-(** [None] keeps what is there, [Some None] clears it. *)
 type revision = {
   title : string option;
   objective : string option;
@@ -164,6 +164,7 @@ type revision = {
   estimate : float option option;
   archived_at : float option option;
 }
+(** [None] keeps what is there, [Some None] clears it. *)
 
 let unchanged =
   {
@@ -232,12 +233,20 @@ let archive db id ~at ~now = update db id { unchanged with archived_at = Some (S
 let delete db id ~now =
   Check.repeatable db id;
   Db.run db
-    "UPDATE repeatable_quests SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL"
+    "UPDATE repeatable_quests SET deleted_at = ?, updated_at = ? WHERE id = ? AND deleted_at IS \
+     NULL"
     [ Db.of_real now; Db.of_real now; Db.of_int id ]
 
 (* {1 Moments} *)
 
 let c_spawned_for = Db.col 0 "spawned_for_at"
+
+(* A time in the wrong unit would otherwise stand for millions of quests. *)
+let check_time time =
+  if Num.max time (-.time) > 253_402_300_799_999. then
+    Fault.other
+      "Repeatable quests cannot be followed beyond the year 9999. Times are milliseconds since \
+       1970."
 
 (** Calls [visit] with the moments up to [until] that have no quest yet, not even a deleted one, in
     ascending order and for as long as it answers [true]. *)
@@ -258,10 +267,11 @@ let iter_unspawned db (repeatable : t) ~until visit =
     | same :: _ -> same = time
     | [] -> false
   in
-  Recurrence.iter
-    (Recurrence.parse repeatable.rrule)
-    ~tz:repeatable.tz ~start:repeatable.anchor_at ~until
-    (fun time -> is_spawned time || visit time)
+  if repeatable.anchor_at <= until then check_time repeatable.anchor_at;
+  Recurrence.iter (Recurrence.parse repeatable.rrule)
+    ~tz:repeatable.tz ~start:repeatable.anchor_at ~until (fun time ->
+      check_time time;
+      is_spawned time || visit time)
 
 (** Every such moment of every active definition, the earliest first. *)
 let due db ~now =
