@@ -12,12 +12,13 @@ external is_open : t -> bool = "isOpen" [@@mel.get]
 external close : t -> unit = "close" [@@mel.send]
 
 (** Rows as arrays take half the time of objects; a stand-in for [DatabaseSync] may not know them.
-*)
+    Numbers come as such even if the caller has set the connection to big integers. *)
 let prepare : t -> string -> statement =
   [%mel.raw
     {js|(db, sql) => {
   const statement = db.prepare(sql);
   statement.setReturnArrays?.(true);
+  statement.setReadBigInts?.(false);
   return statement;
 }|js}]
 

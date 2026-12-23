@@ -98,6 +98,7 @@ let%test_unit "prerequisites block, in one direction" =
 
 let%test_unit "rumors become work" =
   with_db (fun db ->
+      ignore (quest db "Another");
       let rumor = Rumor.capture db ~now ~details:"At the back" "The roof leaks" in
       check "updated"
         ((Rumor.update db ~now ~title:"The roof drips" rumor.id).details = Some "At the back");

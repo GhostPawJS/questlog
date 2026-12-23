@@ -22,7 +22,6 @@ external get_field : t -> string -> t = "" [@@mel.get_index]
 external has_own : t -> string -> bool = "hasOwn" [@@mel.scope "Object"]
 external entries : t -> (string * t) array = "entries" [@@mel.scope "Object"]
 
-
 (** What has no JSON form, such as a function, is null. *)
 let print : t -> string = [%mel.raw "value => JSON.stringify(value) ?? 'null'"]
 
@@ -53,6 +52,10 @@ let is_undefined value = Js.typeof value = "undefined"
 let is_null value = value == null
 let is_nullish value = is_undefined value || is_null value
 let is_text value = Js.typeof value = "string"
+
+(** Big integers as numbers: callers read ids that way. *)
+let plain : t -> t = [%mel.raw "value => (typeof value === 'bigint' ? Number(value) : value)"]
+
 let is_number value = Js.typeof value = "number"
 let is_boolean value = Js.typeof value = "boolean"
 let is_container value = Js.typeof value = "object" && not (is_null value)

@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { initQuestlogTables, read, tools, write } from '@ghostpaw/questlog';
+import { hooks, initQuestlogTables, read, tools, write } from '@ghostpaw/questlog';
 
 setFlagsFromString('--expose-gc');
 const collect = runInNewContext('gc') as () => void;
@@ -122,4 +122,39 @@ test('timers may be numbers, as in browsers', () => {
 		encoding: 'utf8',
 	});
 	assert.equal(run.stdout.trim(), 'done true', run.stderr);
+});
+
+test('a connection set to big integers still gives numbers', async () => {
+	const db = new DatabaseSync(':memory:', { readBigInts: true });
+	initQuestlogTables(db);
+	const start = Date.now() - 3 * 86_400_000;
+	const quest = write.createQuest(db, {
+		title: 'Tea',
+		objective: 'Buy some',
+		dueAt: start,
+		tags: ['home'],
+		rewards: [{ kind: 'xp', name: 'Points', quantity: 5 }],
+	});
+	write.createRepeatableQuest(db, {
+		title: 'Water',
+		objective: 'All plants',
+		rrule: 'FREQ=DAILY',
+		anchorAt: start,
+	});
+	assert.equal(write.spawnDueRepeatableQuests(db, Date.now()).length, 4);
+	const row = db.prepare('SELECT id FROM quests WHERE id = 1').get() as { id: never };
+	assert.equal(typeof row.id, 'bigint');
+	assert.equal(read.listActiveQuests(db, { questlineId: row.id }).length, 0);
+	hooks.addHook(db, { url: 'https://example.org/wake' });
+	const report = await hooks.tickQuestlog(db, {
+		fetch: async () => new Response(null, { status: 204 }),
+	});
+	for (const name of ['review_questlog', 'due']) {
+		const input = name === 'due' ? {} : { view: 'quests.open' };
+		const answer = tools.getQuestlogToolByName(name)?.handler(db, input as never);
+		assert.equal((answer as { ok: boolean }).ok, true);
+		assert.ok(JSON.stringify(answer));
+	}
+	const texts = [report, read.getQuestDetail(db, quest.id), read.searchQuestlog(db, 'tea')];
+	for (const value of texts) assert.ok(JSON.stringify(value));
 });

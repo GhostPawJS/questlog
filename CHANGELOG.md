@@ -15,9 +15,10 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 - The Linux and macOS binaries are native executables of a few megabytes with SQLite built in and start in about 10 ms. Linux binaries are static and also run on Alpine and other musl systems. The Windows binary still embeds Node.js.
 - Lists, reviews, `due` and `tick` are many times faster on large databases.
 - `show rumor:1`, `show questline:1` and `show repeatable:1` print the item itself.
+- The npm library refuses numbers given as text, which its types never allowed.
 - Tool inputs that cannot be decoded are reported as invalid input instead of an internal error.
 - `watch` ends when nobody reads its output any more.
-- The native binaries send webhooks through libcurl and, like the npm package, use no proxy. In host names outside ASCII they only fold case and full-width letters.
+- The native binaries send webhooks through libcurl and, like the npm package, use no proxy. They take a final answer that follows an interim one, such as `100 Continue`. In host names outside ASCII they only fold case and full-width letters.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 
 ### Fixed

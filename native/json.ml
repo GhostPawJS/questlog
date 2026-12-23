@@ -24,6 +24,7 @@ let is_undefined value = value = Undefined
 let is_null value = value = Null
 let is_nullish = function Undefined | Null -> true | _ -> false
 let is_text = function Text _ -> true | _ -> false
+let plain value = value
 let is_number = function Number _ -> true | _ -> false
 let is_boolean = function Boolean _ -> true | _ -> false
 let is_array = function List _ -> true | _ -> false
@@ -177,8 +178,10 @@ let unexpected text at =
       let rec go index =
         if index < upto then
           let unit = units.(index) in
-          if unit land 0xfc00 = 0xd800 && index + 1 < upto && units.(index + 1) land 0xfc00 = 0xdc00 then (
-            Unicode.add buffer (0x10000 + ((unit land 0x3ff) lsl 10) + (units.(index + 1) land 0x3ff));
+          if unit land 0xfc00 = 0xd800 && index + 1 < upto && units.(index + 1) land 0xfc00 = 0xdc00
+          then (
+            Unicode.add buffer
+              (0x10000 + ((unit land 0x3ff) lsl 10) + (units.(index + 1) land 0x3ff));
             go (index + 2))
           else (
             Unicode.add buffer unit;
@@ -252,7 +255,7 @@ let parse text =
   let surprise at =
     let special = List.mem text [ "NaN"; "Infinity"; "undefined"; "[object Object]" ] in
     match peek at with
-    | '0' .. '9' | '-' when not special -> fail at "Unexpected number"
+    | ('0' .. '9' | '-') when not special -> fail at "Unexpected number"
     | '"' when not special -> fail at "Unexpected string"
     | _ -> fail at ""
   in
@@ -308,7 +311,10 @@ let parse text =
                     unit land 0xfc00 = 0xd800
                     && peek (at + 6) = '\\'
                     && peek (at + 7) = 'u'
-                    && match hex (at + 8) with low -> low land 0xfc00 = 0xdc00 | exception Syntax _ -> false
+                    &&
+                    match hex (at + 8) with
+                    | low -> low land 0xfc00 = 0xdc00
+                    | exception Syntax _ -> false
                   then (
                     let low = hex (at + 8) in
                     Unicode.add buffer (0x10000 + ((unit land 0x3ff) lsl 10) + (low land 0x3ff));
@@ -328,8 +334,7 @@ let parse text =
     let is_digit at = match peek at with '0' .. '9' -> at < size | _ -> false in
     let rec digits at = if is_digit at then digits (at + 1) else at in
     let first = if peek start = '-' then start + 1 else start in
-    if not (is_digit first) then
-      fail first "No number after minus sign"
+    if not (is_digit first) then fail first "No number after minus sign"
     else
       let whole = if peek first = '0' then first + 1 else digits first in
       if peek first = '0' && is_digit whole then raise (Syntax (whole, "Unexpected number"));
@@ -342,7 +347,9 @@ let parse text =
       let finish =
         match peek fraction with
         | 'e' | 'E' ->
-            let sign = match peek (fraction + 1) with '+' | '-' -> fraction + 2 | _ -> fraction + 1 in
+            let sign =
+              match peek (fraction + 1) with '+' | '-' -> fraction + 2 | _ -> fraction + 1
+            in
             if is_digit sign then digits sign else fail sign "Exponent part is missing a number"
         | _ -> fraction
       in

@@ -528,21 +528,36 @@ The `run_quest` tool refuses to start a quest with unmet unlock prerequisites an
 
 ## Performance
 
-Measured with `npm run bench` on Node 24.14.0, Linux, Intel Xeon (shared
-cloud vCPU), 10,000 quests in a file-backed database:
+CPU time per call in milliseconds on an Apple silicon MacBook in everyday use, with
+Node 24.14 and 10,000 quests in a file, next to release 0.15.0 (`test/parity/speed.mjs`):
 
-| Operation | p50 | p95 |
-|---|---:|---:|
-| `search_questlog` (tool) | 0.06 ms | 0.07 ms |
-| MCP `tools/call` search, stdio framing included | 0.07 ms | 0.08 ms |
-| `read.searchQuestlog`, one matching quest | 0.07 ms | 0.08 ms |
-| `read.searchQuestlog`, all 10,000 quests matching | 26.6 ms | 41.9 ms |
-| `write.createQuest` | 0.22 ms | 0.69 ms |
+| Operation | 0.15.0 | npm package | OCaml library |
+|---|---:|---:|---:|
+| `createQuest` | 0.51 | 0.45 | 0.34 |
+| `getQuestDetail` | 0.16 | 0.08 | 0.02 |
+| `searchQuestlog`, one matching quest | 0.18 | 0.07 | 0.05 |
+| `searchQuestlog`, about 2,300 matching quests | 11.0 | 9.5 | 5.8 |
+| `listActiveQuests`, about 7,600 quests | 107 | 86 | 42 |
+| `listOverdueQuests` | 79 | 9.5 | 6.0 |
+| `listScheduledForDay` | 77 | 0.08 | 0.05 |
+| `spawnDueRepeatableQuests` | 84 | 0.70 | 0.19 |
+| `due` (tool) | 150 | 2.0 | 0.75 |
+| `tick` | 362 | 12 | 11 |
+| MCP `tools/call` search | 0.33 | 0.24 | 0.16 |
 
-The library search returns every match with a highlighted snippet, so a query
-that matches the whole log pays for building all of those rows. Cold start
-(process spawn to first response, median) is about 30 ms for `--version` and
-the MCP server.
+Whole commands, start included, on the same database:
+
+| Command | 0.15.0 | npm package | native binary |
+|---|---:|---:|---:|
+| `--version` | 83 | 77 | 8 |
+| `add` | 124 | 119 | 15 |
+| `search` | 96 | 91 | 9 |
+| `list --limit 20` | 293 | 227 | 68 |
+| `due --within 7d` | 357 | 154 | 16 |
+| `tick --dry-run` | 978 | 193 | 34 |
+
+A list or library search returns every match, with a highlighted snippet in the
+case of the search, so what matches the whole log pays for building all of it.
 
 ## Package Surface
 

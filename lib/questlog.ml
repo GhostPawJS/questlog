@@ -268,7 +268,10 @@ module Rumor = struct
   let settle db ?now ?questline ?(quests = []) id =
     Rumor.settle db id (Option.map Questline.draft questline) quests ~now:(given now)
 
-  let outputs = Rumor.outputs
+  let outputs db id =
+    let quests, questlines = Rumor.outputs db id in
+    (questlines, quests)
+
   let get = Rumor.get
   let list = Rumor.list
 end

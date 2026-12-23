@@ -15,8 +15,8 @@
 
     The same engine is behind the [ghostpaw-questlog] command line and npm package, and all of them
     may use a database at the same time. Times are milliseconds since 1970; [now] defaults to the
-    clock. Every function may raise the exceptions below. An exception from a signal handler, such as a
-    timeout, undoes the write it interrupts and leaves the connection as usable as before. *)
+    clock. Every function may raise the exceptions below. An exception from a signal handler, such
+    as a timeout, undoes the write it interrupts and leaves the connection as usable as before. *)
 
 (** {1 Databases} *)
 
@@ -253,6 +253,8 @@ module Quest : sig
   (** Tags are the same if they differ only in case and spaces. *)
 
   val untag : db -> ?now:float -> int -> string list -> unit
+  (** Spaces within a name have to be single ones here. *)
+
   val set_tags : db -> ?now:float -> int -> string list -> unit
   val add_reward : db -> ?now:float -> int -> new_reward -> reward
 
@@ -537,7 +539,8 @@ module Hook : sig
   (** What has not arrived, or with [all] everything on record. *)
 
   val label : db -> ?name:string -> unit -> string
-  (** What the database is called in deliveries: the name of its file, unless one is given here. *)
+  (** What the database is called in deliveries: the name of its file, unless one is given here,
+      which is kept in the database. *)
 
   type report = {
     events : string list;  (** the ids of what was found *)

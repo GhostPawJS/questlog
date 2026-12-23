@@ -7,12 +7,13 @@ let field read input name =
   | value -> Some (read name value)
 
 let to_number name value =
+  let value = Json.plain value in
   if Json.is_number value then Json.to_number value
   else Fault.other (name ^ ": expected a number; received " ^ Json.print value)
 
 let to_id name value =
   let number = to_number name value in
-  if Num.is_safe number then Json.to_int value
+  if Num.is_safe number then int_of_float number
   else Fault.other (name ^ ": expected an integer; received " ^ Json.print value)
 
 let to_text name value =
@@ -22,7 +23,10 @@ let to_text name value =
 let number = field to_number
 let id = field to_id
 let text = field to_text
-let list read input name = Option.value (field (fun _ value -> List.map read (Json.items value)) input name) ~default:[]
+
+let list read input name =
+  Option.value (field (fun _ value -> List.map read (Json.items value)) input name) ~default:[]
+
 let texts input name = list (to_text name) input name
 let flag input name = Json.is_truthy (Json.get input name)
 

@@ -26,9 +26,11 @@ let unchecked (tool : Tool.tool) : handler =
         Tool.to_json
           (Tool.complain (Fault.message error)
              ~summary:
-               ("Could not complete " ^ Text.replace_all tool.name "_" "-" ^ " action `"
-              ^ Json.display (field input "action")
-              ^ "`."))
+               ("Could not complete "
+               ^ Text.replace_all tool.name "_" "-"
+               ^ " action `"
+               ^ Json.display (field input "action")
+               ^ "`."))
 
 let definition (tool : Tool.tool) =
   Json.record
@@ -41,7 +43,13 @@ let definition (tool : Tool.tool) =
       ("readOnly", Json.boolean tool.read_only);
       ("supportsClarification", Json.boolean tool.clarifies);
       ("targetKinds", Json.list text tool.targets);
-      ("inputDescriptions", Json.record (List.map (fun (name, value) -> (name, text value)) tool.inputs));
+      ( "inputDescriptions",
+        Json.record
+          (List.map
+             (fun (name, about) ->
+               let unit = if Json_schema.is_time name then Json_schema.in_milliseconds else "" in
+               (name, text (about ^ unit)))
+             tool.inputs) );
       ("outputDescription", text tool.output);
       ("inputSchema", tool.schema.json);
       ("handler", of_handler (handler (Tool.checked tool)));
@@ -49,55 +57,42 @@ let definition (tool : Tool.tool) =
 
 let manageHooksToolName = Tool_manage_hooks.tool.name
 let manageHooksTool = definition Tool_manage_hooks.tool
-
 let searchQuestlogToolName = Tool_search_questlog.tool.name
 let searchQuestlogTool = definition Tool_search_questlog.tool
 let searchQuestlogToolHandler = unchecked Tool_search_questlog.tool
-
 let reviewQuestlogToolName = Tool_review_questlog.tool.name
 let reviewQuestlogTool = definition Tool_review_questlog.tool
 let reviewQuestlogToolHandler = unchecked Tool_review_questlog.tool
-
 let inspectQuestlogItemToolName = Tool_inspect_questlog_item.tool.name
 let inspectQuestlogItemTool = definition Tool_inspect_questlog_item.tool
 let inspectQuestlogItemToolHandler = unchecked Tool_inspect_questlog_item.tool
-
 let captureRumorToolName = Tool_capture_rumor.tool.name
 let captureRumorTool = definition Tool_capture_rumor.tool
 let captureRumorToolHandler = unchecked Tool_capture_rumor.tool
-
 let shapeWorkToolName = Tool_shape_work.tool.name
 let shapeWorkTool = definition Tool_shape_work.tool
 let shapeWorkToolHandler = unchecked Tool_shape_work.tool
-
 let planQuestToolName = Tool_plan_quest.tool.name
 let planQuestTool = definition Tool_plan_quest.tool
 let planQuestToolHandler = unchecked Tool_plan_quest.tool
-
 let runQuestToolName = Tool_run_quest.tool.name
 let runQuestTool = definition Tool_run_quest.tool
 let runQuestToolHandler = unchecked Tool_run_quest.tool
-
 let organizeWorkToolName = Tool_organize_work.tool.name
 let organizeWorkTool = definition Tool_organize_work.tool
 let organizeWorkToolHandler = unchecked Tool_organize_work.tool
-
 let manageRepeatableToolName = Tool_manage_repeatable.tool.name
 let manageRepeatableTool = definition Tool_manage_repeatable.tool
 let manageRepeatableToolHandler = unchecked Tool_manage_repeatable.tool
-
 let tagWorkToolName = Tool_tag_work.tool.name
 let tagWorkTool = definition Tool_tag_work.tool
 let tagWorkToolHandler = unchecked Tool_tag_work.tool
-
 let rewardWorkToolName = Tool_reward_work.tool.name
 let rewardWorkTool = definition Tool_reward_work.tool
 let rewardWorkToolHandler = unchecked Tool_reward_work.tool
-
 let retireWorkToolName = Tool_retire_work.tool.name
 let retireWorkTool = definition Tool_retire_work.tool
 let retireWorkToolHandler = unchecked Tool_retire_work.tool
-
 let dueToolName = Tool_due.tool.name
 let dueTool = definition Tool_due.tool
 
@@ -152,7 +147,8 @@ let questlogToolMappings =
       mapping "listScheduledForDay" reviewQuestlogToolName ~action:"quests.scheduled_for_day";
       mapping "listMissedScheduledQuests" reviewQuestlogToolName ~action:"quests.missed_scheduled";
       mapping "listResolvedQuests" reviewQuestlogToolName ~action:"quests.resolved";
-      mapping "listDueRepeatableQuestAnchors" reviewQuestlogToolName ~action:"repeatables.due_anchors";
+      mapping "listDueRepeatableQuestAnchors" reviewQuestlogToolName
+        ~action:"repeatables.due_anchors";
       mapping "getRumorDetail" inspectQuestlogItemToolName ~action:"rumor";
       mapping "getQuestDetail" inspectQuestlogItemToolName ~action:"quest";
       mapping "getQuestlineDetail" inspectQuestlogItemToolName ~action:"questline";
@@ -192,7 +188,8 @@ let questlogToolMappings =
       mapping "updateQuestReward" rewardWorkToolName ~action:"update";
       mapping "removeQuestReward" rewardWorkToolName ~action:"remove";
       mapping "claimQuestReward" rewardWorkToolName ~action:"claim";
-      mapping "replaceRepeatableQuestRewards" rewardWorkToolName ~action:"replace_repeatable_template";
+      mapping "replaceRepeatableQuestRewards" rewardWorkToolName
+        ~action:"replace_repeatable_template";
       mapping "softDeleteRumor" retireWorkToolName ~action:"hide_rumor";
       mapping "softDeleteQuest" retireWorkToolName ~action:"hide_quest";
       mapping "softDeleteQuestline" retireWorkToolName ~action:"hide_questline";

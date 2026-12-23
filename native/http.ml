@@ -5,11 +5,88 @@ external post_all : (string * string array * string) array -> int -> int array =
 (* Ports of other protocols, which browsers and Node.js refuse to talk to. *)
 let bad_ports =
   [
-    1; 7; 9; 11; 13; 15; 17; 19; 20; 21; 22; 23; 25; 37; 42; 43; 53; 69; 77; 79; 87; 95; 101; 102;
-    103; 104; 109; 110; 111; 113; 115; 117; 119; 123; 135; 137; 139; 143; 161; 179; 389; 427; 465;
-    512; 513; 514; 515; 526; 530; 531; 532; 540; 548; 554; 556; 563; 587; 601; 636; 989; 990; 993;
-    995; 1719; 1720; 1723; 2049; 3659; 4045; 4190; 5060; 5061; 6000; 6566; 6665; 6666; 6667; 6668;
-    6669; 6679; 6697; 10080;
+    1;
+    7;
+    9;
+    11;
+    13;
+    15;
+    17;
+    19;
+    20;
+    21;
+    22;
+    23;
+    25;
+    37;
+    42;
+    43;
+    53;
+    69;
+    77;
+    79;
+    87;
+    95;
+    101;
+    102;
+    103;
+    104;
+    109;
+    110;
+    111;
+    113;
+    115;
+    117;
+    119;
+    123;
+    135;
+    137;
+    139;
+    143;
+    161;
+    179;
+    389;
+    427;
+    465;
+    512;
+    513;
+    514;
+    515;
+    526;
+    530;
+    531;
+    532;
+    540;
+    548;
+    554;
+    556;
+    563;
+    587;
+    601;
+    636;
+    989;
+    990;
+    993;
+    995;
+    1719;
+    1720;
+    1723;
+    2049;
+    3659;
+    4045;
+    4190;
+    5060;
+    5061;
+    6000;
+    6566;
+    6665;
+    6666;
+    6667;
+    6668;
+    6669;
+    6679;
+    6697;
+    10080;
   ]
 
 exception Unfit
@@ -18,7 +95,8 @@ exception Unfit
 let latin text =
   let buffer = Buffer.create (String.length text) in
   Unicode.fold
-    (fun () code -> if code > 255 || code = 0 then raise Unfit else Buffer.add_char buffer (Char.chr code))
+    (fun () code ->
+      if code > 255 || code = 0 then raise Unfit else Buffer.add_char buffer (Char.chr code))
     () text;
   Buffer.contents buffer
 
@@ -51,7 +129,7 @@ let send requests : Delivery.outcome list =
           incr next;
           match status with
           | -1 -> Delivery.Failed "TimeoutError"
-          | status when status = 0 || is_redirect status -> Failed "NetworkError"
+          | status when status = 0 || status = 407 || is_redirect status -> Failed "NetworkError"
           | status -> Status status))
     prepared
 
@@ -80,7 +158,9 @@ external sleep : int -> unit = "questlog_sleep"
 let watch db ~interval ~each =
   let stopped = ref false in
   let stop = Sys.Signal_handle (fun _ -> stopped := true) in
-  let before = List.map (fun signal -> (signal, Sys.signal signal stop)) [ Sys.sigint; Sys.sigterm ] in
+  let before =
+    List.map (fun signal -> (signal, Sys.signal signal stop)) [ Sys.sigint; Sys.sigterm ]
+  in
   let is_over () = !stopped || Host.is_mute () in
   (* A signal just before the sleep would not end it, so no sleep is long. *)
   let rec rest until =
