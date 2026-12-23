@@ -1,10 +1,12 @@
 // Compares random sessions of library calls (read, write, hooks), their results, the requests they
 // send and the rows they leave, with the last TypeScript release:
 //   node test/parity/library.mjs <built checkout of 0.15.0> [seed] [sessions] [calls]
-import { createHmac } from 'node:crypto';
+// RECORD=<file> keeps the calls and the answers of the release, for test/recorded_library.test.ts.
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { perform, steady } from './perform.mjs';
 
 const [reference, seed = '1', sessions = '50', calls = '120'] = process.argv.slice(2);
 const load = (path) => import(pathToFileURL(path).href);
@@ -402,20 +404,7 @@ const tables = [
 	'hook_deliveries',
 	'hook_settings',
 ];
-/** Without what is drawn at random: ids, claims, secrets and the jitter below one second. */
-const steady = (value) =>
-	JSON.stringify(value, (key, item) => {
-		if (key === 'next_attempt_at' || key === 'nextAttemptAt') return Math.floor(item / 1000);
-		// Events of the same moment are in the order of their ids, some of which are random.
-		const events = key === 'events' && typeof item === 'string' ? JSON.parse(item) : item;
-		if (key !== 'events' || typeof events[0] !== 'object') return events;
-		const text = (event) =>
-			event.occurredAt + JSON.stringify({ ...event, id: event.id.replace(/_[0-9a-f]{32}$/, '') });
-		return events.toSorted((a, b) => (text(a) < text(b) ? -1 : 1));
-	})
-		?.replaceAll(/\b(d|e_claim|e_test)_[0-9a-f]{32}/g, '$1')
-		.replaceAll(/"[0-9a-f]{32}([0-9a-f]{32})?"/g, '"hex"');
-
+const recorded = [];
 let compared = 0;
 let differences = 0;
 const outcomes = {};
@@ -427,6 +416,8 @@ for (let session = 0; session < Number(sessions); session++) {
 	});
 	[current] = databases;
 	const history = [];
+	const record = [];
+	recorded.push(record);
 	let differs = false;
 	const same = (a, b, what) => {
 		compared++;
@@ -441,43 +432,12 @@ for (let session = 0; session < Number(sessions); session++) {
 	};
 	for (let call = 0; call < Number(calls) && !differs; call++) {
 		clock += pick([0, 1000, 7000, 61_000, 3_607_000, 90_001_000]);
-		const [space, name, ...args] = draw();
+		const [space, name, ...args] = process.env.RECORD ? JSON.parse(JSON.stringify(draw())) : draw();
 		const answers = [201, 500, 404, 'TimeoutError', 'AbortError', 'TypeError', 204];
 		const plan = Array.from({ length: 6 }, () => (chance(0.6) ? 200 : pick(answers)));
 		const results = [];
 		for (const [index, library] of libraries.entries()) {
-			const sent = [];
-			const fetch = async (url, options) => {
-				const { signal, headers, body, ...rest } = options;
-				const { events, ...message } = JSON.parse(body);
-				const secrets = databases[index].prepare('SELECT secret FROM hook_targets').all();
-				const text = `${headers['x-questlog-timestamp']}.${body}`;
-				const isSigned = secrets.some(
-					({ secret }) =>
-						headers['x-questlog-signature'] ===
-						`sha256=${createHmac('sha256', secret).update(text).digest('hex')}`,
-				);
-				sent.push([
-					url,
-					{ ...headers, 'x-questlog-signature': isSigned },
-					message,
-					{ events },
-					rest,
-					signal instanceof AbortSignal,
-				]);
-				const answer = plan[sent.length - 1] ?? 200;
-				if (typeof answer === 'string') throw Object.assign(new Error('secret'), { name: answer });
-				return new Response(null, { status: answer });
-			};
-			const given = structuredClone(args);
-			if (name === 'tickQuestlog' || name === 'testHook') given.at(-1).fetch = fetch;
-			let result;
-			try {
-				result = await library[space][name](databases[index], ...given);
-			} catch (error) {
-				result = `${error.constructor.name}: ${error.message}`;
-			}
-			results.push(steady([result, sent, result === undefined]));
+			results.push(await perform(library, databases[index], [space, name, ...args], plan));
 		}
 		const failed = results[0].startsWith('["') && /Error: /.test(results[0]);
 		const key = `${name}${failed ? ' !' : ''}`;
@@ -486,6 +446,7 @@ for (let session = 0; session < Number(sessions); session++) {
 		// Known defects of 0.15.0: equal tags, and half of a refused set of reward templates.
 		if (/UNIQUE constraint failed: (repeatable_)?quest_tags/.test(results[0])) break;
 		if (name === 'replaceRepeatableQuestRewards' && results[0].includes('Reward ')) break;
+		record.push([clock, [space, name, ...args], plan, results[0]]);
 		same(results[0], results[1], history.at(-1).slice(0, 700));
 		if (call % 10 === 9 || differs)
 			for (const table of tables) {
@@ -502,6 +463,7 @@ for (let session = 0; session < Number(sessions); session++) {
 	}
 	for (const db of databases) db.close();
 }
+if (process.env.RECORD) writeFileSync(process.env.RECORD, `${JSON.stringify(recorded)}\n`);
 if (process.env.OUTCOMES) console.log(outcomes);
 console.log(`${compared} comparisons in ${sessions} sessions, ${differences} sessions differ`);
 process.exitCode = differences ? 1 : 0;

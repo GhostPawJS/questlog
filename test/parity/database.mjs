@@ -1,4 +1,5 @@
 // Logical content of a database: schema, and every table in the order of its rows.
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /** Ids, secrets and tokens that no two runs share. */
@@ -7,6 +8,14 @@ export const steady = (text) =>
 		.replace(/\b(e_claim|e_test|d)_[0-9a-f]{32}\b/g, '$1_<random>')
 		.replace(/\b[0-9a-f]{64}\b/g, '<secret>')
 		.replace(/("claim":\s*)"[0-9a-f]{32}"/g, '$1"<token>"');
+
+/** Output of a program that ran in `cwd`: only paths and the build variant may differ. */
+export const neutral = (text, cwd) =>
+	steady(text)
+		.replaceAll(join('/private', cwd), '<cwd>')
+		.replaceAll(cwd, '<cwd>')
+		.replace(/\((npm|binary, [a-z0-9-]+|library)\)/g, '(<variant>)')
+		.replace(/"variant":"\w+","target":("[\w-]+"|null)/g, '<variant>');
 
 export function dump(path) {
 	const db = new DatabaseSync(path, { readOnly: true });

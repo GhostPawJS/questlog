@@ -63,8 +63,8 @@ let conditions filter =
   let tags =
     List.map
       (fun (_, normalized) ->
-        ( "EXISTS (SELECT 1 FROM quest_tags qt JOIN tags t ON t.id = qt.tag_id WHERE qt.quest_id = \
-           q.id AND qt.deleted_at IS NULL AND t.deleted_at IS NULL AND t.normalized_name = ?)",
+        ( "q.id IN (SELECT qt.quest_id FROM tags t JOIN quest_tags qt ON qt.tag_id = t.id WHERE \
+           qt.deleted_at IS NULL AND t.deleted_at IS NULL AND t.normalized_name = ?)",
           [ Db.of_text normalized ] ))
       (Tag.distinct filter.tag_names)
   in

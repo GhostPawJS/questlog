@@ -1,0 +1,268 @@
+(* Every function of the public library, on what it promises. *)
+
+open Questlog
+
+let check = Hunt.Unit.check
+let now = 1_780_000_000_000.
+let hour = 3_600_000.
+let day = 24. *. hour
+let with_db run = with_open ":memory:" run
+let quest db ?due_at title = Quest.create db ~now ?due_at ~objective:"Do it" title
+let titles = List.map (fun (detail : Quest.detail) -> detail.quest.title)
+
+let fails expected run =
+  match run () with
+  | _ -> check "it was refused" false
+  | exception error -> check (Printexc.to_string error) (expected error)
+
+let refused message = function Error text -> text = message | _ -> false
+
+let%test_unit "a quest goes from open to finished" =
+  with_db (fun db ->
+      let line = Questline.create db ~now ~due_at:(now +. day) "Housekeeping" in
+      let quest =
+        Quest.create db ~now ~questline:line.id ~tags:[ "Home"; " home " ]
+          ~rewards:[ Quest.reward ~kind:"xp" ~quantity:5. "Points" ]
+          ~scheduled:(now, now +. hour)
+          ~estimate_seconds:60. ~objective:"Buy oat milk" "Go shopping"
+      in
+      let detail = Quest.get db ~now quest.id in
+      check "surroundings"
+        (detail.available && detail.marker = Some Available && detail.tag_names = [ "Home" ]
+        && detail.effective_due_at = Some (now +. day)
+        && detail.quest.scheduled_end_at = Some (now +. hour));
+      check "listed"
+        (titles (Quest.list db ~now ~tags:[ "HOME" ] ~questline:line.id Open) = [ "Go shopping" ]);
+      check "scheduled"
+        (titles (Quest.list db ~now (Scheduled (now, now +. 1.))) = [ "Go shopping" ]);
+      check "revised"
+        ((Quest.revise db ~now quest.id "Oat milk and tea").objective = "Oat milk and tea");
+      let started = Quest.start db ~now:(now +. 1.) quest.id in
+      check "started" (started.started_at = Some (now +. 1.));
+      check "effort" ((Quest.log_effort db ~now quest.id 90.).effort_seconds = 90.);
+      check "finished" ((Quest.finish db ~now quest.id ~outcome:"Got it").success = Some true);
+      let detail = Quest.get db ~now quest.id in
+      check "rewards wait" (detail.state = Done && detail.marker = Some Complete);
+      let reward = List.hd detail.rewards in
+      check "claimed" ((Quest.claim_reward db ~now reward.id).claimed_at = Some now);
+      fails (refused "Claimed rewards cannot be updated.") (fun () ->
+          Quest.update_reward db reward.id (Quest.reward ~kind:"xp" "More"));
+      let _, stats = Questline.get db ~now line.id in
+      check "counted" (stats.total = 1 && stats.completed = 1))
+
+let%test_unit "plans, tags and rewards change" =
+  with_db (fun db ->
+      let id = (quest db ~due_at:(now +. day) "Write").id in
+      let planned =
+        Quest.plan db ~now ~due_at:None ~not_before_at:(Some (now +. hour)) ~all_day:true id
+      in
+      check "planned"
+        (planned.due_at = None && planned.not_before_at = Some (now +. hour) && planned.all_day);
+      check "deferred" (titles (Quest.list db ~now Deferred) = [ "Write" ]);
+      Quest.tag db ~now id [ "deep"; "work" ];
+      Quest.untag db ~now:(now +. 1.) id [ "WORK" ];
+      check "tags" ((Quest.get db id).tag_names = [ "deep" ]);
+      Quest.set_tags db ~now:(now +. 2.) id [];
+      let reward = Quest.add_reward db ~now id (Quest.reward ~kind:"item" "Pen") in
+      let changed = Quest.update_reward db ~now reward.id (Quest.reward ~kind:"item" "Two pens") in
+      check "reward" (changed.name = "Two pens");
+      Quest.remove_reward db ~now reward.id;
+      let detail = Quest.get db id in
+      check "bare" (detail.tag_names = [] && detail.rewards = []);
+      let line = Questline.create db ~now "Texts" in
+      Quest.join db ~now id (Some line.id);
+      check "joined" (titles (Quest.list db ~questline:line.id All) = [ "Write" ]);
+      Quest.join db ~now id None;
+      let followups = [ (Quest.draft ~objective:"Dictate it" "Dictate", true) ] in
+      let abandoned, created = Quest.abandon_for db ~now id ~outcome:"Too slow" followups in
+      check "replaced"
+        (abandoned.success = Some false && (List.hd created).spawned_by_quest_id = Some id);
+      check "linked" (blockers db id = [ (List.hd created).id ]);
+      Quest.delete db ~now id;
+      check "gone" (titles (Quest.list db All) = [ "Dictate" ]);
+      check "not quite" (List.length (Quest.list db ~include_deleted:true All) = 2))
+
+let%test_unit "prerequisites block, in one direction" =
+  with_db (fun db ->
+      let a = quest db "First" and b = quest db "Second" and c = quest db "Third" in
+      add_unlock db ~from_quest:a.id ~to_quest:b.id ();
+      fails (refused "Unlock would create a cycle.") (fun () ->
+          add_unlock db ~from_quest:b.id ~to_quest:a.id ());
+      check "blocked" (titles (Quest.list db Blocked) = [ "Second" ] && blockers db b.id = [ a.id ]);
+      set_unlocks db ~to_quest:c.id [ a.id; b.id ];
+      remove_unlock db ~from_quest:b.id ~to_quest:c.id ();
+      ignore (Quest.finish db a.id ~outcome:"Done");
+      check "free" (titles (Quest.list db Available) = [ "Third"; "Second" ]);
+      ignore (Quest.abandon db b.id ~outcome:"No"))
+
+let%test_unit "rumors become work" =
+  with_db (fun db ->
+      let rumor = Rumor.capture db ~now ~details:"At the back" "The roof leaks" in
+      check "updated"
+        ((Rumor.update db ~now ~title:"The roof drips" rumor.id).details = Some "At the back");
+      check "dismissed" ((Rumor.dismiss db ~now rumor.id).dismissed_at = Some now);
+      check "open again" ((Rumor.reopen db ~now rumor.id).dismissed_at = None);
+      let settled =
+        Rumor.settle db ~now ~questline:"Roof"
+          ~quests:[ Quest.draft ~objective:"Call" "Find a roofer" ]
+          rumor.id
+      in
+      let line = Option.get settled.questline and made = List.hd settled.quests in
+      check "settled" (settled.rumor.settled_at = Some now && made.questline_id = Some line.id);
+      check "outputs" (Rumor.outputs db rumor.id = ([ line.id ], [ made.id ]));
+      check "found"
+        (List.map (fun (hit : hit) -> hit.kind) (search db "roof*" ~raw:true)
+        = [ (Quest : kind); Rumor ]);
+      check "by words" (List.length (search db "drips") = 1);
+      Rumor.delete db rumor.id;
+      check "gone" (Rumor.list db = []);
+      fails (function Error _ -> true | _ -> false) (fun () -> Rumor.get db rumor.id))
+
+let%test_unit "questlines change and leave" =
+  with_db (fun db ->
+      let line = Questline.create db ~now ~description:"All of it" ~starts_at:now "Move" in
+      let changed = Questline.update db ~now ~title:"Moving" ~description:None line.id in
+      check "changed"
+        (changed.title = "Moving" && changed.description = None && changed.starts_at = Some now);
+      check "archived" ((Questline.archive db ~now line.id).archived_at = Some now);
+      check "listed" (List.length (Questline.list db ()) = 1);
+      Questline.delete db line.id;
+      check "gone" (Questline.list db () = []))
+
+let%test_unit "what repeats keeps its local time" =
+  with_db (fun db ->
+      (* Nine in the morning in Berlin, across the change to summer time on March 29. *)
+      let anchor_at = 1_774_512_000_000. in
+      let habit =
+        Repeatable.create db ~now:anchor_at ~tz:"Europe/Berlin" ~tags:[ "garden" ] ~due_offset:3600.
+          ~rewards:[ Quest.reward ~kind:"xp" "Points" ]
+          ~rrule:"FREQ=DAILY" ~anchor_at ~objective:"Water the plants" "Water"
+      in
+      let until = anchor_at +. (5. *. day) in
+      let times = List.map (fun (_, at) -> at -. anchor_at) (Repeatable.due db ~now:until ()) in
+      let summer days = (days *. day) -. hour in
+      check "times" (times = [ 0.; day; 2. *. day; summer 3.; summer 4.; summer 5. ]);
+      let spawned = Repeatable.spawn db ~now:until () in
+      check "spawned" (List.length spawned = 6 && Repeatable.spawn db ~now:until () = []);
+      let detail = Quest.get db (List.hd spawned).id in
+      check "passed on" (detail.tag_names = [ "garden" ] && List.length detail.rewards = 1);
+      Repeatable.set_tags db habit.id [ "balcony" ];
+      Repeatable.set_rewards db habit.id [];
+      let changed = Repeatable.update db ~tz:None ~rrule:"FREQ=WEEKLY;BYDAY=MO" habit.id in
+      check "changed" (changed.tz = None && changed.due_offset_seconds = Some 3600.);
+      fails
+        (function Error _ -> true | _ -> false)
+        (fun () -> Repeatable.update db ~rrule:"FREQ=HOURLY" habit.id);
+      check "listed" (Repeatable.list db = [ Repeatable.get db habit.id ]);
+      ignore (Repeatable.archive db habit.id);
+      check "archived" (Repeatable.list db = []);
+      Repeatable.delete db habit.id)
+
+let%test_unit "what is due is handed out once" =
+  with_db (fun db ->
+      ignore (quest db ~due_at:(now -. hour) "Late");
+      ignore (quest db ~due_at:(now +. hour) "Soon");
+      ignore (quest db ~due_at:(now +. (9. *. day)) "Some day");
+      let ask ?claim ?limit () = due db ~now ~within:"2h" ?claim ?limit () in
+      check "both"
+        (List.map (fun item -> (item.title, item.overdue)) (ask ()).items
+        = [ ("Late", true); ("Soon", false) ]);
+      let first = ask ~claim:"bot" ~limit:1 () in
+      check "one" (first.has_more && List.length first.items = 1);
+      check "the other" (List.map (fun item -> item.title) (ask ~claim:"bot" ()).items = [ "Soon" ]);
+      let kind = (List.hd first.items).kind in
+      check "released"
+        (release_due db ~consumer:"bot" kind && not (release_due db ~consumer:"bot" kind));
+      check "again" (List.length (ask ~claim:"bot" ()).items = 1))
+
+let%test_unit "hooks are kept, told and removed" =
+  with_db (fun db ->
+      let add =
+        Hook.add db ~now:(now -. day) ~tag:"work" ~events:[ "quest.overdue" ] ~min_gap:5.
+          ~headers:[ "X-Key: 1" ]
+      in
+      fails (function Error _ -> true | _ -> false) (fun () -> add "ftp://127.0.0.1/");
+      (* Nobody listens on port 1, which is refused before anything is sent. *)
+      let id, secret = add "http://127.0.0.1:1/path?key=1" in
+      check "secret" (String.length secret = 64);
+      (match Hook.list db with
+      | [ hook ] ->
+          check hook.url (hook.id = id && not (Hunt.System.contains hook.url "key"));
+          check "kept"
+            (hook.header_names = [ "x-key" ] && hook.min_gap = 5.
+           && hook.events = [ "quest.overdue" ])
+      | _ -> check "one hook" false);
+      check "named" (Hook.label db () = "questlog" && Hook.label db ~name:"Desk" () = "Desk");
+      let late = quest db ~due_at:(now -. hour) "Late" in
+      Quest.tag db late.id [ "work" ];
+      check "seen" (List.length (Hook.tick db ~dry_run:true ()).events >= 1);
+      check "nothing yet" (Hook.deliveries db ~all:true () = []);
+      let report = Hook.tick db () in
+      check
+        (Printf.sprintf "tried: %d sent, %d queued, %d retrying, %d failed" report.sent
+           report.queued report.retrying report.failed)
+        (report.sent = 0 && report.retrying = 1 && report.events <> []);
+      (match Hook.deliveries db () with
+      | [ delivery ] -> check "waits" (delivery.attempts = 1 && delivery.status = "pending")
+      | _ -> check "one delivery" false);
+      check "test" (not (snd (Hook.test db id)));
+      check "events" (List.mem "quest.overdue" Hook.events);
+      Hook.remove db id;
+      check "removed" (Hook.list db = []))
+
+let%test_unit "tools answer in JSON" =
+  with_db (fun db ->
+      check "fourteen" (List.length tools = 14);
+      let call name input = call_tool db ~name input in
+      check "captured" (Result.is_ok (call "capture_rumor" {|{"title":"Tea is out"}|}));
+      check "searched" (Result.is_ok (call "search_questlog" {|{"query":"tea"}|}));
+      check "explained" (Result.is_error (call "search_questlog" "{}"));
+      fails (refused "Unknown tool: brew_tea") (fun () -> call "brew_tea" "{}");
+      fails (function Error _ -> true | _ -> false) (fun () -> call "search_questlog" "{"))
+
+let%test_unit "what cannot be done raises what the interface says" =
+  with_db (fun db ->
+      fails (refused "Quest title must not be empty.") (fun () -> quest db "  ");
+      fails (refused "Quest 7 was not found.") (fun () -> Quest.start db 7);
+      fails (function Error _ -> true | _ -> false) (fun () -> open_ "/dev/null/x.db");
+      let path = Filename.temp_file "questlog-library" ".db" in
+      Out_channel.with_open_bin path (fun file -> output_string file (String.make 9000 'x'));
+      Fun.protect
+        ~finally:(fun () -> Sys.remove path)
+        (fun () -> fails (function Storage (26, _) -> true | _ -> false) (fun () -> open_ path)))
+
+let%test_unit "a file is created, read without a trace, and written atomically" =
+  let folder = Filename.temp_dir "questlog-library" "" in
+  let path = Filename.concat folder "deep/work.db" in
+  let any = function Error _ -> true | _ -> false in
+  fails any (fun () -> with_snapshot path (fun _ -> ()));
+  let kept =
+    with_open path (fun db ->
+        let kept = quest db "This stays" in
+        (try
+           transaction db (fun () ->
+               ignore (quest db "This goes");
+               transaction db (fun () -> Quest.delete db kept.id);
+               failwith "stop")
+         with Failure _ -> ());
+        kept)
+  in
+  check "private" ((Unix.stat path).st_perm = 0o600);
+  let listed = with_snapshot path (fun db -> Quest.list db All) in
+  check "one is left" (List.map (fun (d : Quest.detail) -> d.quest.id) listed = [ kept.id ]);
+  check "no other files" (Sys.readdir (Filename.dirname path) = [| "work.db" |]);
+  let db = open_ path in
+  close db;
+  fails any (fun () -> Quest.list db All);
+  fails any (fun () -> close db);
+  Sys.remove path;
+  Sys.rmdir (Filename.dirname path);
+  Sys.rmdir folder
+
+let%test_unit "the example of the documentation" =
+  with_db (fun db ->
+      let shop = Quest.create db ~tags:[ "home" ] ~objective:"Buy oat milk" "Go shopping" in
+      let cook = Quest.create db ~due_at:(Questlog.now () +. 3_600_000.) ~objective:"Soup" "Cook" in
+      add_unlock db ~from_quest:shop.id ~to_quest:cook.id ();
+      ignore (Quest.finish db shop.id ~outcome:"Got everything");
+      check "what is left" (titles (Quest.list db Available) = [ "Cook" ]))

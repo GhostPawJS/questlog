@@ -2,11 +2,12 @@
 // exit code. A native candidate reads the shared clock through a library that `dune build @clock`
 // makes and FROZEN_CLOCK=_build/default/test/frozen_clock.so names.
 // Usage: node test/parity/cli.mjs <candidate> <reference.js> [seed] [commands]
+// RECORD=<file> adds the session to what test/surface/recorded_cli.test.ts replays.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { differences, steady } from './database.mjs';
+import { differences, neutral } from './database.mjs';
 
 const [candidate, reference] = process.argv.slice(2, 4).map((path) => resolve(path));
 const [seed = '1', commands = '6'] = process.argv.slice(4);
@@ -42,13 +43,7 @@ function run(file, name, args, input, env) {
 	});
 	return { stdout: result.stdout, stderr: result.stderr, status: result.status ?? result.signal };
 }
-// Only paths and the build variant may differ.
-const scrub = (text, name) =>
-	steady(text)
-		.replaceAll(join('/private', root, name), '<cwd>')
-		.replaceAll(join(root, name), '<cwd>')
-		.replace(/\((npm|binary, [a-z0-9-]+|library)\)/g, '(<variant>)')
-		.replace(/"variant":"\w+","target":("[\w-]+"|null)/g, '<variant>');
+const scrub = (text, name) => neutral(text, join(root, name));
 
 const words =
 	'deploy tuesday Café api: Server likes coffee tea ÜBER python node sqlite memory the a user Maria: München 42 v2.1 naïve release staging'.split(
@@ -371,9 +366,12 @@ const withInput = [
 let total = 0;
 let failures = 0;
 const statuses = {};
+const record = [];
 function compare(args, input, env) {
 	const a = run(candidate, 'a', args, input, env);
 	const b = run(reference, 'b', args, input, env);
+	const [out, err] = [scrub(b.stdout, 'b'), scrub(b.stderr, 'b')];
+	record.push([clock, args, input ?? '', env ?? {}, { code: b.status, out, err }]);
 	statuses[b.status] = (statuses[b.status] ?? 0) + 1;
 	total++;
 	clock += Math.floor(random() * 4e7);
@@ -429,5 +427,10 @@ for (const problem of differences(
 	console.log(`✗ database ${problem}`);
 }
 rmSync(root, { recursive: true });
+const { RECORD } = process.env;
+if (RECORD) {
+	const sessions = existsSync(RECORD) ? JSON.parse(readFileSync(RECORD, 'utf8')) : [];
+	writeFileSync(RECORD, `${JSON.stringify([...sessions, record])}\n`);
+}
 console.log(`${total} commands, ${failures} differences, exit codes ${JSON.stringify(statuses)}`);
 process.exitCode = failures ? 1 : 0;

@@ -1,0 +1,9 @@
+; The public OCaml library. What it is made of is ghostpaw-questlog.engine, without any promise.
+
+(library
+ (name questlog)
+ (modes native)
+ (public_name ghostpaw-questlog)
+ (ocamlopt_flags
+  (:standard -O3))
+ (libraries ghostpaw-questlog.engine))

@@ -1,7 +1,9 @@
 (executables
- (names probe calls)
- (modules probe calls)
- (libraries ghostpaw-questlog.engine))
+ (names probe calls speed)
+ (modules probe calls speed)
+ (ocamlopt_flags
+  (:standard -O3))
+ (libraries ghostpaw-questlog.engine unix))
 
 ; Freezes the wall clock of the native binary under test.
 

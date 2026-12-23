@@ -136,7 +136,9 @@ const throughTable =
 			db.prepare(`INSERT INTO ${table} (${columns}) VALUES (${columns.map(() => '?')})`).run(
 				...Object.values(row),
 			);
-			const stored = db.prepare(`SELECT ${module.columns} FROM ${table} q`).get();
+			const read = db.prepare(`SELECT ${module.columns} FROM ${table} q`);
+			read.setReturnArrays(true);
+			const stored = read.get();
 			return encode(module.of_row(stored)) as T;
 		} finally {
 			db.close();

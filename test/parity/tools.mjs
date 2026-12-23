@@ -2,8 +2,9 @@
 // TypeScript release: node test/parity/tools.mjs <built checkout of 0.15.0> [seed] [sessions] [calls]
 // With LIBRARY=dist/index.js, the npm package is compared instead of the native engine;
 // with BARE=1 too, its handlers that trust their input.
+// RECORD=<file> only keeps the calls and the answers of the release, for test/recorded_tools.test.ts.
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -34,6 +35,8 @@ const maybe = (fields, odds = 0.25) =>
 	);
 
 const HOUR = 3_600_000;
+let clock = Date.parse('2026-03-20T08:00:00Z');
+if (process.env.RECORD) Date.now = () => clock;
 const start = Date.now();
 // Results may hold the time of the call, or whole hours from it; no other time lies in this window.
 const WINDOW = 1_200_000;
@@ -464,6 +467,7 @@ let compared = 0;
 let differences = 0;
 let defects = 0;
 const outcomes = {};
+const recorded = [];
 for (let session = 0; session < Number(sessions); session++) {
 	const db = new DatabaseSync(':memory:');
 	initQuestlogTables(db);
@@ -478,7 +482,8 @@ for (let session = 0; session < Number(sessions); session++) {
 		lines.push(`${name}\t${JSON.stringify(input)}`);
 		let answer;
 		try {
-			for (const start = Date.now(); Date.now() === start; );
+			clock += 1000;
+			for (const start = Date.now(); !process.env.RECORD && Date.now() === start; );
 			const result = await handlerOf(tools, name)(db, input);
 			answer = JSON.stringify(result);
 			const key = `${name} ${result.outcome}${result.error ? ` ${result.error.code}` : ''}`;
@@ -489,6 +494,10 @@ for (let session = 0; session < Number(sessions); session++) {
 			answer = `!${error.message}`;
 		}
 		expected.push(answer);
+	}
+	if (process.env.RECORD) {
+		recorded.push(lines.map((line, index) => [...line.split('\t'), expected[index]]));
+		continue;
 	}
 	const file = join(folder, `${session}.db`);
 	const run = spawnSync(program, [...given, file], {
@@ -540,6 +549,7 @@ for (let session = 0; session < Number(sessions); session++) {
 	db.close();
 }
 rmSync(folder, { recursive: true });
+if (process.env.RECORD) writeFileSync(process.env.RECORD, `${JSON.stringify(recorded)}\n`);
 if (process.env.OUTCOMES) console.log(outcomes);
 console.log(
 	`${compared} comparisons in ${sessions} sessions, ${differences} sessions differ, ${defects} calls met a known defect of 0.15.0`,

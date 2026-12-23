@@ -158,7 +158,8 @@ let c_abandoned = Db.col 5 "abandoned_quests"
 let c_available = Db.col 6 "available_quests"
 let c_overdue = Db.col 7 "overdue_quests"
 
-(** Counts the quests of questlines; [which] is a condition on [q.questline_id]. *)
+(** Counts the quests of questlines; [which] is a condition on [q.questline_id]. The plus keeps SQLite
+    from taking the index on [deleted_at], which would have it sort all quests to group them. *)
 let stats db which params ~now =
   let counts = Tbl.create () in
   Db.iter db
@@ -170,7 +171,7 @@ let stats db which params ~now =
    ^ Unlock.blocks "q.id"
    ^ ") AS available_quests, SUM(q.resolved_at IS NULL AND COALESCE(q.due_at, ql.due_at, ?) < ?) \
       AS overdue_quests FROM quests q LEFT JOIN questlines ql ON ql.id = q.questline_id AND \
-      ql.deleted_at IS NULL WHERE q.deleted_at IS NULL AND " ^ which ^ " GROUP BY q.questline_id")
+      ql.deleted_at IS NULL WHERE +q.deleted_at IS NULL AND " ^ which ^ " GROUP BY q.questline_id")
     ([ Db.of_real now; Db.of_real now; Db.of_real now ] @ params)
     (fun row ->
       Tbl.set counts (Db.int row c_questline)

@@ -1,0 +1,106 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import { initQuestlogTables, read, tools, write } from '@ghostpaw/questlog';
+
+setFlagsFromString('--expose-gc');
+const collect = runInNewContext('gc') as () => void;
+const turn = () => new Promise((resolve) => setTimeout(resolve, 2));
+
+/** A database that counts the statements prepared for it. */
+function database() {
+	const db = new DatabaseSync(':memory:');
+	initQuestlogTables(db);
+	const prepare = db.prepare.bind(db);
+	const state = { db, prepared: 0 };
+	db.prepare = (...args) => {
+		state.prepared++;
+		return prepare(...args);
+	};
+	return state;
+}
+
+const fill = (db: DatabaseSync) => {
+	const quest = write.createQuest(db, {
+		title: 'Tea',
+		objective: 'Make tea',
+		tags: ['home'],
+		now: 5,
+	});
+	write.createQuest(db, { title: 'Cake', objective: 'Bake', dueAt: 50, now: 6 });
+	write.captureRumor(db, { title: 'Tea is out', now: 7 });
+	write.addQuestReward(db, quest.id, { kind: 'xp', name: 'Points', quantity: 5, now: 8 });
+	return quest.id;
+};
+
+test('statements of connections in use outlive garbage collection, forgotten connections do not', async () => {
+	const counted = database();
+	const id = fill(counted.db);
+	read.getQuestDetail(counted.db, id);
+	const before = counted.prepared;
+	for (let call = 0; call < 5; call++) {
+		await turn();
+		collect();
+		read.getQuestDetail(counted.db, id);
+	}
+	assert.equal(counted.prepared, before);
+	counted.db.close();
+
+	let collected = 0;
+	const registry = new FinalizationRegistry(() => collected++);
+	for (let index = 0; index < 20; index++) {
+		const forgotten = new DatabaseSync(':memory:');
+		initQuestlogTables(forgotten);
+		fill(forgotten);
+		registry.register(forgotten, index);
+	}
+	for (let round = 0; round < 50 && collected < 12; round++) {
+		await turn();
+		collect();
+	}
+	assert.ok(collected >= 12, `${collected} of 20`);
+});
+
+test('a connection that was closed and opened again works', () => {
+	const db = new DatabaseSync(':memory:');
+	for (let round = 0; round < 3; round++) {
+		initQuestlogTables(db);
+		const id = fill(db);
+		assert.equal(read.getQuestDetail(db, id).title, 'Tea');
+		db.close();
+		assert.throws(() => read.getQuestDetail(db, id));
+		db.open();
+	}
+	db.close();
+});
+
+test('a stand-in for DatabaseSync that only knows rows as objects gives the same answers', () => {
+	const real = new DatabaseSync(':memory:');
+	const other = new DatabaseSync(':memory:');
+	const prepare = other.prepare.bind(other);
+	other.prepare = (...args) => {
+		const statement = prepare(...args);
+		Object.defineProperty(statement, 'setReturnArrays', { value: undefined });
+		return statement;
+	};
+	const answers = [real, other].map((db) => {
+		initQuestlogTables(db);
+		const id = fill(db);
+		const line = write.createQuestline(db, { title: 'House', now: 9 });
+		write.moveQuestToQuestline(db, id, line.id, 10);
+		const view = (input: object) =>
+			tools.reviewQuestlogToolHandler(db, { now: 60, ...input } as never);
+		return [
+			read.getQuestDetail(db, id, 60),
+			read.listQuestlines(db, 60),
+			read.listRumors(db),
+			read.searchQuestlog(db, 'tea'),
+			view({ view: 'quests.overdue' }),
+			view({ view: 'quests.open', countBy: 'tag' }),
+			tools.dueTool.handler(db, { within: '1d' }),
+		];
+	});
+	assert.deepEqual(answers[1], answers[0]);
+});
