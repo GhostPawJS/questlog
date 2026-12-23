@@ -23,15 +23,28 @@ let make kind ids first second time extra =
   in
   { id; at; json }
 
+let is_known db event =
+  Option.is_some
+    (Db.one db "SELECT 1 AS found FROM hook_events WHERE id = ?"
+       [ Db.of_text event.id ]
+       (fun _ -> true))
+
 (* An event is named after what it is about, so SQL can tell which ones are known already. The
-   source has to be named: within the subquery, a bare [id] is that of the known event. *)
+   source has to be named: within the subquery, a bare [id] is that of the known event. SQL writes
+   fractions of milliseconds in its own way, so events at such times are looked up by name. *)
 let query db kind ~second ~time source params read =
-  Db.all db
-    ("SELECT s.id AS a, " ^ second ^ " AS b, " ^ time ^ " AS at FROM (" ^ source
-   ^ ") s WHERE NOT EXISTS (SELECT 1 FROM hook_events e WHERE e.id = 'e_" ^ kind
-   ^ "_' || s.id || '_' || COALESCE(" ^ second ^ ", '') || '_' || " ^ time ^ ")")
-    params
-    (fun row -> read (Db.int row c_a) (Db.int_opt row c_b) (Db.real row c_at))
+  let is_new (at, event) = Num.is_integer at || not (is_known db event) in
+  let rows =
+    Db.all db
+      ("SELECT s.id AS a, " ^ second ^ " AS b, " ^ time ^ " AS at FROM (" ^ source
+     ^ ") s WHERE NOT EXISTS (SELECT 1 FROM hook_events e WHERE e.id = 'e_" ^ kind
+     ^ "_' || s.id || '_' || COALESCE(" ^ second ^ ", '') || '_' || " ^ time ^ ")")
+      params
+      (fun row ->
+        let at = Db.real row c_at in
+        (at, read (Db.int row c_a) (Db.int_opt row c_b) at))
+  in
+  List.map snd (List.filter is_new rows)
 
 let about name id = [ (name, Json.int id) ]
 

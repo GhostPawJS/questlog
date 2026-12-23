@@ -1,28 +1,28 @@
 {
 	"size": {
 		"full": {
-			"minBytes": 247936,
-			"gzipBytes": 71360
+			"minBytes": 248384,
+			"gzipBytes": 71552
 		},
 		"tools": {
-			"minBytes": 233536,
-			"gzipBytes": 69120
+			"minBytes": 234048,
+			"gzipBytes": 69248
 		},
 		"read-write": {
-			"minBytes": 233536,
-			"gzipBytes": 69120
+			"minBytes": 233984,
+			"gzipBytes": 69248
 		},
 		"mcp": {
-			"minBytes": 194432,
-			"gzipBytes": 55616
+			"minBytes": 194880,
+			"gzipBytes": 55744
 		},
 		"cli": {
-			"minBytes": 287040,
-			"gzipBytes": 86400
+			"minBytes": 287488,
+			"gzipBytes": 86528
 		},
 		"mcp-server": {
-			"minBytes": 192768,
-			"gzipBytes": 55040
+			"minBytes": 193280,
+			"gzipBytes": 55232
 		}
 	},
 	"startup": {

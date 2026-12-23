@@ -50,7 +50,9 @@ let shorten_fraction text =
   | Some dot ->
       let stop = digits_end (dot + 1) in
       let rest = from text stop in
-      if stop > dot + 4 && (Text.starts_with rest "Z" || matches "+dd:dd" rest || matches "-dd:dd" rest)
+      if
+        stop > dot + 4
+        && (Text.starts_with rest "Z" || matches "+dd:dd" rest || matches "-dd:dd" rest)
       then Text.sub text 0 (dot + 4) ^ rest
       else text
   | None -> text
@@ -66,7 +68,9 @@ let zone_size text =
 let is_instant text =
   let ending = zone_size text in
   let body = Text.sub text 0 (Text.length text - ending) in
-  let rec digits text index = index = Text.length text || (is_digit text index && digits text (index + 1)) in
+  let rec digits text index =
+    index = Text.length text || (is_digit text index && digits text (index + 1))
+  in
   ending > 0
   && (matches "dddd-dd-ddTdd:dd" body
      || matches "dddd-dd-ddTdd:dd:dd" body
@@ -107,7 +111,9 @@ let read value ~field ~now ~tz =
   in
   let checked time = if Num.is_safe time && is_time time then time else fail () in
   let tz =
-    match tz with Some _ -> tz | None -> ( match Host.env "TZ" with Some "" -> None | name -> name)
+    match tz with
+    | Some _ -> tz
+    | None -> ( match Host.env "TZ" with Some "" -> None | name -> name)
   in
   let today = local_day now tz in
   let is_text = Json.is_text value in
@@ -118,8 +124,7 @@ let read value ~field ~now ~tz =
   in
   let of_text text = match day_of_text text with Some days -> of_day days | None -> fail () in
   let is_number =
-    Json.is_number value
-    || Text.is_digits (if Text.starts_with text "-" then from text 1 else text)
+    Json.is_number value || Text.is_digits (if Text.starts_with text "-" then from text 1 else text)
   in
   if is_number then
     let time = if is_text then Num.of_text text else Json.to_number value in
@@ -156,7 +161,12 @@ let read value ~field ~now ~tz =
 
 (** The input with every calendar time read. Relative ones count from the closest [now]. *)
 let normalize input ~now =
-  let tz = match Json.get input "tz" with tz when Json.is_text tz -> Some (Json.to_text tz) | _ -> None in
+  let tz =
+    match Json.get input "tz" with
+    | tz when Json.is_undefined tz -> None
+    | tz when Json.is_text tz -> Some (Json.to_text tz)
+    | _ -> Fault.other "tz: expected IANA time zone string"
+  in
   Option.iter (fun name -> ignore (zone name)) tz;
   let rec visit value ~path ~now =
     if Json.is_array value then

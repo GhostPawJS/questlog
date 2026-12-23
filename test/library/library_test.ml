@@ -533,3 +533,10 @@ let%test_unit "a timeout undoes a write that waits for a lock [budget 3s: a held
         && (Quest.get db kept.id).quest.effort_seconds = 4.));
   Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
   Sys.rmdir folder
+
+let%test_unit "a clock may have fractions of milliseconds" =
+  with_open ":memory:" (fun db ->
+      let now = 1_790_000_000_000.123 in
+      ignore (Rumor.capture db ~now "Milk is out");
+      let events () = List.length (Hook.tick db ()).events in
+      check "found once" (events () = 1 && events () = 0 && events () = 0))

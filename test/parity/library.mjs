@@ -34,7 +34,9 @@ const maybe = (fields, odds = 0.25) =>
 let clock = Date.parse('2026-03-20T08:00:00Z');
 Date.now = () => clock;
 const HOUR = 3_600_000;
-const time = () => clock + int(-480, 480) * HOUR + int(0, 3) * 1000;
+// Clocks such as performance.now have fractions of milliseconds.
+const fraction = () => (chance(0.1) ? pick([0.5, 0.123, 1 / 3, 0.700000001]) : 0);
+const time = () => clock + int(-480, 480) * HOUR + int(0, 3) * 1000 + fraction();
 const words = [
 	'Review',
 	'release',

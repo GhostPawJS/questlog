@@ -34,3 +34,13 @@ test('bare handlers write nothing for actions and kinds that do not exist', asyn
 	assert.equal(changes(), before);
 	db.close();
 });
+
+test('bare handlers refuse a time zone that is no text', async () => {
+	const db = await createInitializedQuestlogDb();
+	const quest = { title: 'Tea', objective: 'brew' };
+	for (const tz of [null, 5]) {
+		const input = { action: 'create_quest', quest, tz } as never;
+		assert.match(JSON.stringify(tools.shapeWorkToolHandler(db, input)), /expected IANA time zone/);
+	}
+	db.close();
+});

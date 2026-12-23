@@ -93,12 +93,13 @@ let bad_ports =
 
 exception Unfit
 
-(** One byte for each character, as header fields have it. *)
+(** One byte for each character, as header fields have it. Control characters may not be sent. *)
 let latin text =
   let buffer = Buffer.create (String.length text) in
   Unicode.fold
     (fun () code ->
-      if code > 255 || code = 0 then raise Unfit else Buffer.add_char buffer (Char.chr code))
+      if code > 255 || code = 127 || (code < 32 && code <> 9) then raise Unfit
+      else Buffer.add_char buffer (Char.chr code))
     () text;
   Buffer.contents buffer
 

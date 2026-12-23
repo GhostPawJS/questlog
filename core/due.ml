@@ -113,7 +113,7 @@ let tags db owner ids =
 
 (** The first quests by deadline. The start of a spawned quest counts where it has none, then the
     deadline of the questline. *)
-let quests db ~consumer ~required ~horizon ~count ~now =
+let rec quests db ~consumer ~required ~horizon ~count ~now =
   let columns = "q.id, q.title, q.spawned_from_repeatable_id, q.spawned_for_at" in
   let is_free, consumers =
     match consumer with
@@ -155,11 +155,22 @@ let quests db ~consumer ~required ~horizon ~count ~now =
         in
         (id, kind, Db.text row c_title, Db.real row c_due))
   in
-  let tags = tags db Quest (List.map (fun (id, _, _, _) -> id) rows) in
-  List.map
-    (fun (id, kind, title, due_at) ->
-      { kind; title; due_at; overdue = due_at < now; tags = tags id })
-    rows
+  (* SQL writes fractions of milliseconds in its own way, so it misses claims at such times. *)
+  let is_free (_, kind, _, _) =
+    match (consumer, kind) with
+    | Some consumer, Occurrence (_, Some at) when not (Num.is_integer at) ->
+        not (is_claimed db consumer (key kind))
+    | _ -> true
+  in
+  let free = List.filter is_free rows in
+  if List.compare_length_with rows count = 0 && List.compare_length_with free count < 0 then
+    quests db ~consumer ~required ~horizon ~count:(2 * count) ~now
+  else
+    let tags = tags db Quest (List.map (fun (id, _, _, _) -> id) free) in
+    List.map
+      (fun (id, kind, title, due_at) ->
+        { kind; title; due_at; overdue = due_at < now; tags = tags id })
+      free
 
 (** The first moments of a repeatable quest that have no quest yet. *)
 let occurrences db (repeatable : Repeatable.t) tags ~consumer ~horizon ~count ~now =
