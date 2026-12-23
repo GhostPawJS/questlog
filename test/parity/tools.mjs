@@ -240,6 +240,7 @@ for (let session = 0; session < Number(sessions); session++) {
 		lines.push(`${name}\t${JSON.stringify(input)}`);
 		let answer;
 		try {
+			for (const start = Date.now(); Date.now() === start; );
 			const result = await tools.getQuestlogToolByName(name).handler(db, input);
 			answer = JSON.stringify(result);
 			const key = `${name} ${result.outcome}${result.error ? ` ${result.error.code}` : ''}`;

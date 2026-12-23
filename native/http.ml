@@ -72,3 +72,28 @@ let tick db ~dry_run ~consumer ~within : Tick.report =
 let test db id =
   let claim = Delivery.test db id ~now:(Clock.now ()) in
   (claim.delivery.id, settle db [ claim ] ~now:(Clock.now ()) = [ true ])
+
+external sleep : int -> unit = "questlog_sleep"
+
+(** Ticks every [interval] seconds until the process is asked to stop, or until nobody listens to
+    [each] any longer. *)
+let watch db ~interval ~each =
+  let stopped = ref false in
+  let stop = Sys.Signal_handle (fun _ -> stopped := true) in
+  let before = List.map (fun signal -> (signal, Sys.signal signal stop)) [ Sys.sigint; Sys.sigterm ] in
+  let is_over () = !stopped || Host.is_mute () in
+  (* A signal just before the sleep would not end it, so no sleep is long. *)
+  let rec rest until =
+    let left = until -. Clock.now () in
+    if left > 0. && not (is_over ()) then (
+      sleep (int_of_float (Float.min 250. (Float.ceil left)));
+      rest until)
+  in
+  let rec work () =
+    if not (is_over ()) then (
+      each (tick db ~dry_run:false ~consumer:None ~within:None);
+      if not (is_over ()) then rest (Clock.now () +. (interval *. 1000.));
+      work ())
+  in
+  Fun.protect work ~finally:(fun () ->
+      List.iter (fun (signal, behavior) -> Sys.set_signal signal behavior) before)

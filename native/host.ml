@@ -1,6 +1,6 @@
 (** The process environment of the command line and the MCP server. *)
 
-type build = { variant : string; target : string option }
+type build = { variant : string; target : string }
 
 external isatty : int -> bool = "questlog_isatty" [@@noalloc]
 external real_path : string -> string = "questlog_realpath"
@@ -22,7 +22,7 @@ external read : int -> bytes -> int = "questlog_read"
 (* The stubs raise errors that this module registers. *)
 let _ : exn -> string = Fault.message
 
-let build = { variant = "binary"; target = Some Target.name }
+let build = { variant = "binary"; target = Target.name }
 let env name = Option.map Unicode.of_bytes (Sys.getenv_opt name)
 let argv () = List.map Unicode.of_bytes (List.tl (Array.to_list Sys.argv))
 let exists path = kind path > 0

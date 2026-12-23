@@ -114,6 +114,16 @@ value questlog_pause(value unit) {
   return unit;
 }
 
+/* Sleeps for some milliseconds, or until a signal comes. */
+value questlog_sleep(value milliseconds) {
+  long wait = Long_val(milliseconds);
+  struct timespec time = {wait / 1000, wait % 1000 * 1000000};
+  caml_enter_blocking_section();
+  nanosleep(&time, NULL);
+  caml_leave_blocking_section();
+  return Val_unit;
+}
+
 /* Streams. Whoever started this program may have made them non-blocking, so both sides wait. */
 
 static int wait_for(int fd, short events) {

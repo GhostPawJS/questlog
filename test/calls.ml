@@ -9,6 +9,8 @@ let () =
   try
     while true do
       let line = input_line stdin in
+      (* What happens in one millisecond may be told apart by nothing but the order. *)
+      Clock.pause ();
       let tab = String.index line '\t' in
       let name = String.sub line 0 tab in
       let input = Json.parse (String.sub line (tab + 1) (String.length line - tab - 1)) in
