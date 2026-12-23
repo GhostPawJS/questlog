@@ -2,14 +2,16 @@
 
 let hookEventTypes = Json.list Json.text Hook.events
 
+let event value =
+  if Json.is_text value then Json.to_text value else Hook.refuse_event (Json.display value)
+
 let addHook db input =
   let id, secret =
     Hook.add db ~now:(Decode.now input)
       {
         url = Json.display (Json.get input "url");
         tag = Decode.text input "tag";
-        events =
-          Decode.field (fun _ events -> List.map Json.display (Json.items events)) input "events";
+        events = Decode.field (fun _ events -> List.map event (Json.items events)) input "events";
         min_gap = Decode.number input "minGap";
         secret = Decode.text input "secret";
       }
@@ -60,7 +62,9 @@ let testHook db id options =
         (Http.test ~transport:(transport options) db id))
 
 let watchQuestlog db options =
-  let tell : Json.t -> Json.t -> unit = [%mel.raw "(options, report) => { options.onTick?.(report); }"] in
+  let tell : Json.t -> Json.t -> unit =
+    [%mel.raw "(options, report) => { options.onTick?.(report); }"]
+  in
   Later.start (fun () ->
       let interval = Option.value (Decode.number options "interval") ~default:60. in
       if not (Num.is_finite interval && interval >= 5.) then

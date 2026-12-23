@@ -305,3 +305,43 @@ let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock 
         && (Quest.get holder other.id).tag_names = [ "late" ]));
   Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
   Sys.rmdir folder
+
+exception Timeout
+
+let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of timeouts]" =
+  let db = open_ ":memory:" in
+  let ids = List.init 20 (fun n -> (quest db (Printf.sprintf "Tea number %d" n)).id) in
+  let is_armed = ref false and interrupted = ref 0 in
+  let raise_once _ =
+    if !is_armed then (
+      is_armed := false;
+      raise Timeout)
+  in
+  let timer after =
+    ignore
+      (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }
+        : Unix.interval_timer_status)
+  in
+  let before = Sys.signal Sys.sigalrm (Signal_handle raise_once) in
+  Fun.protect
+    ~finally:(fun () ->
+      timer 0.;
+      Sys.set_signal Sys.sigalrm before)
+    (fun () ->
+      for round = 1 to 1500 do
+        (try
+           is_armed := true;
+           timer (0.00001 +. Random.float 0.0004);
+           Quest.tag db (List.nth ids (round mod 20)) [ "round" ];
+           transaction db (fun () ->
+               ignore (search db "tea");
+               transaction db (fun () -> ignore (Quest.log_effort db (List.hd ids) 1.)));
+           is_armed := false
+         with Timeout -> incr interrupted);
+        timer 0.;
+        is_armed := false;
+        (* Whatever was interrupted, the next write finds the connection as it should be. *)
+        ignore (Quest.log_effort db (List.hd ids) 1.)
+      done);
+  check "often enough" (!interrupted > 100);
+  close db

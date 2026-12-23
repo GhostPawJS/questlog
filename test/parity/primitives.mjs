@@ -2,6 +2,7 @@
 // node test/parity/primitives.mjs [seed] [cases]
 import { spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
+import { appendFileSync } from 'node:fs';
 
 const [seed = '1', cases = '20000'] = process.argv.slice(2);
 let state = Number(seed) * 2654435761;
@@ -198,6 +199,12 @@ for (let index = 0; index < Number(cases); index++) {
 			long,
 		]);
 	}
+}
+// RECORD=<path> adds them to <path>.in and <path>.expected, which test/hunt/dune replays.
+if (process.env.RECORD) {
+	appendFileSync(`${process.env.RECORD}.in`, requests.map((line) => `${line}\n`).join(''));
+	const answers = expected.map(([answer]) => `${hex(answer)}\n`);
+	appendFileSync(`${process.env.RECORD}.expected`, answers.join(''));
 }
 const probe = spawnSync('_build/default/test/probe.exe', {
 	input: `${requests.join('\n')}\n`,

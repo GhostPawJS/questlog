@@ -28,8 +28,8 @@ let make kind ids first second time extra =
 let query db kind ~second ~time source params read =
   Db.all db
     ("SELECT s.id AS a, " ^ second ^ " AS b, " ^ time ^ " AS at FROM (" ^ source
-   ^ ") s WHERE NOT EXISTS (SELECT 1 FROM hook_events e WHERE e.id = 'e_" ^ kind ^ "_' || s.id || \
-      '_' || COALESCE(" ^ second ^ ", '') || '_' || " ^ time ^ ")")
+   ^ ") s WHERE NOT EXISTS (SELECT 1 FROM hook_events e WHERE e.id = 'e_" ^ kind
+   ^ "_' || s.id || '_' || COALESCE(" ^ second ^ ", '') || '_' || " ^ time ^ ")")
     params
     (fun row -> read (Db.int row c_a) (Db.int_opt row c_b) (Db.real row c_at))
 
@@ -78,9 +78,8 @@ let detect db ~with_due ~now =
   let spawned = spawned db ~now in
   let captured = captured db ~now in
   List.stable_sort
-    (fun a b ->
-      match Order.compare a.at b.at with 0 -> Order.compare a.id b.id | order -> order)
-    (List.concat [ due; overdue; unblocked; spawned; captured ])
+    (fun a b -> match Order.compare a.at b.at with 0 -> Order.compare a.id b.id | order -> order)
+    (Slice.concat [ due; overdue; unblocked; spawned; captured ])
 
 (** An event for an item that a consumer has claimed. *)
 let claimed consumer item ~now =
@@ -119,8 +118,7 @@ let targets db =
   Db.all db
     "SELECT id, tag, events, min_gap, created_at, last_wake, url, secret, lease_until FROM \
      hook_targets ORDER BY id"
-    []
-    (fun row ->
+    [] (fun row ->
       {
         target_id = Db.int row (Db.col 0 "id");
         tag = Db.text_opt row (Db.col 1 "tag");
@@ -144,7 +142,9 @@ let unassigned =
    value FROM json_each(?))"
 
 let assign db target =
-  let known = [ Db.of_real target.created_at; Db.of_int target.target_id; Db.of_text target.wanted ] in
+  let known =
+    [ Db.of_real target.created_at; Db.of_int target.target_id; Db.of_text target.wanted ]
+  in
   let insert = "INSERT INTO hook_assignments(target_id, event_id) " in
   match target.tag with
   | None ->
@@ -160,8 +160,8 @@ let assign db target =
       in
       let matching =
         Db.all db
-          ("SELECT * FROM (SELECT e.event, e.id, EXISTS (SELECT 1 FROM quest_tags qt JOIN tags t ON \
-            t.id = qt.tag_id WHERE qt.quest_id = json_extract(e.event, '$.questId') AND \
+          ("SELECT * FROM (SELECT e.event, e.id, EXISTS (SELECT 1 FROM quest_tags qt JOIN tags t \
+            ON t.id = qt.tag_id WHERE qt.quest_id = json_extract(e.event, '$.questId') AND \
             qt.deleted_at IS NULL AND t.deleted_at IS NULL AND t.normalized_name = ?) AS tagged, \
             e.occurred_at" ^ unassigned
          ^ ") WHERE tagged OR json_type(event, '$.tags') IS NOT NULL ORDER BY occurred_at, id")
@@ -181,8 +181,8 @@ let assign db target =
 let pending db target =
   Db.one db
     ("SELECT " ^ Delivery.columns
-   ^ " FROM hook_deliveries WHERE target_id = ? AND status = 'pending' ORDER BY next_attempt_at, id \
-      LIMIT 1")
+   ^ " FROM hook_deliveries WHERE target_id = ? AND status = 'pending' ORDER BY next_attempt_at, \
+      id LIMIT 1")
     [ Db.of_int target.target_id ]
     Delivery.of_row
 
@@ -196,7 +196,8 @@ let queued db target =
        (fun row -> Db.text row c_event))
 
 let give db target delivery_id =
-  Db.run db "UPDATE hook_assignments SET delivery_id = ? WHERE target_id = ? AND delivery_id IS NULL"
+  Db.run db
+    "UPDATE hook_assignments SET delivery_id = ? WHERE target_id = ? AND delivery_id IS NULL"
     [ Db.of_text delivery_id; Db.of_int target.target_id ]
 
 (** The batch to send next. It grows until it is first sent, and stays as it is from then on. *)
@@ -242,11 +243,10 @@ let claim db target ~now =
   | Some batch ->
       let token = Crypto.random_hex 16 in
       Delivery.hold db target.target_id token ~now;
-      Db.run db "UPDATE hook_deliveries SET attempts = attempts + 1, last_attempt_at = ? WHERE id = ?"
+      Db.run db
+        "UPDATE hook_deliveries SET attempts = attempts + 1, last_attempt_at = ? WHERE id = ?"
         [ Db.of_real now; Db.of_text batch.id ];
-      let delivery =
-        { batch with attempts = batch.attempts + 1; last_attempt_at = Some now }
-      in
+      let delivery = { batch with attempts = batch.attempts + 1; last_attempt_at = Some now } in
       Some { Delivery.delivery; url = target.url; secret = target.secret; token }
 
 (* {1 A round} *)
@@ -259,7 +259,9 @@ type t = {
 
 let collect db ~consumer ~within ~now =
   Repeatable.spawn db ~now |> ignore;
-  let detected = detect db ~with_due:(match consumer with None | Some "" -> true | _ -> false) ~now in
+  let detected =
+    detect db ~with_due:(match consumer with None | Some "" -> true | _ -> false) ~now
+  in
   let items =
     Option.map
       (fun consumer ->
@@ -303,8 +305,7 @@ let totals db =
         COUNT(CASE WHEN status = 'pending' AND attempts > 0 THEN 1 END) AS retrying, COUNT(CASE \
         WHEN status = 'failed' THEN 1 END) AS failed, (SELECT COUNT(DISTINCT target_id) FROM \
         hook_assignments WHERE delivery_id IS NULL) AS waiting FROM hook_deliveries"
-       []
-       (fun row ->
+       [] (fun row ->
          {
            queued = Db.int row c_queued + Db.int row c_waiting;
            retrying = Db.int row c_retrying;

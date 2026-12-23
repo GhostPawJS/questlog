@@ -144,7 +144,7 @@ let list db view filter ~now =
         ql.deleted_at IS NULL WHERE "
       ^ Text.concat " AND " (List.map fst conditions)
       ^ " ORDER BY +q.created_at DESC, q.id DESC")
-      (List.concat_map snd conditions)
+      (Slice.concat_map snd conditions)
       (fun row -> (Quest.of_row row, Db.real_opt row c_effective, Db.int row c_blocked = 1))
   in
   if List.is_empty rows then [] else complete db rows ~now

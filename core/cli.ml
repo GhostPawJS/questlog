@@ -33,8 +33,7 @@ let notice options =
     options.db <> None
     || match Host.env "GHOSTPAW_QUESTLOG_DB" with Some path -> path <> "" | None -> false
   in
-  if not (is_chosen || options.quiet) then
-    Host.err ("using default db " ^ path_of options ^ "\n")
+  if not (is_chosen || options.quiet) then Host.err ("using default db " ^ path_of options ^ "\n")
 
 (** Why a command could not do its work. *)
 let failure = function
@@ -69,8 +68,7 @@ let version args =
     ^ ")"
 
 let overview options =
-  bin ^ " " ^ Version.current
-  ^ "\nLocal task and calendar library\n\nUsage: " ^ bin
+  bin ^ " " ^ Version.current ^ "\nLocal task and calendar library\n\nUsage: " ^ bin
   ^ " [--db path] <command>\n\
      Core flow:\n\
     \  add \"<title>\" --due tomorrow --tag work --tag review\n\
@@ -147,9 +145,8 @@ let describe (tool : Tool.tool) =
   print
     (tool.name ^ "\nUsage: " ^ bin ^ " " ^ tool.name ^ " --parameter value [--json]\n"
    ^ tool.description ^ "\nUse when: " ^ tool.when_to_use ^ "\nNot for: " ^ tool.when_not_to_use
-   ^ "\nRead only: "
-    ^ string_of_bool tool.read_only
-    ^ "\n\nParameter | Type | Required | Description\n"
+   ^ "\nRead only: " ^ string_of_bool tool.read_only
+   ^ "\n\nParameter | Type | Required | Description\n"
     ^ Text.concat "\n" (Skill.rows tool.schema)
     ^ "\n\n"
     ^ Json.print_pretty tool.schema.json
@@ -158,7 +155,7 @@ let describe (tool : Tool.tool) =
 (* {1 Input given as flags} *)
 
 let rec coerce (schema : Json_schema.t) value =
-  match (schema.types, schema.one_of) with
+  match (Json_schema.kinds schema, Json_schema.branches schema) with
   | ("number" | "integer") :: _, _ -> Json.number (Num.of_text value)
   | "boolean" :: _, _ -> (
       match value with
@@ -185,7 +182,7 @@ let rec parameters (tool : Tool.tool) values = function
       | None -> Args.usage_error ("Unknown parameter: " ^ key)
       | Some (property, schema) ->
           let is_switch =
-            schema.types = [ "boolean" ]
+            Json_schema.kinds schema = [ "boolean" ]
             && match rest with [] -> true | next :: _ -> next = "" || Text.starts_with next "--"
           in
           let raw, rest =
@@ -196,7 +193,7 @@ let rec parameters (tool : Tool.tool) values = function
             | None, [] -> Args.usage_error ("Missing value: " ^ key)
           in
           let value =
-            if schema.types = [ "array" ] && not (Text.starts_with raw "[") then
+            if Json_schema.kinds schema = [ "array" ] && not (Text.starts_with raw "[") then
               let prior =
                 match List.assoc_opt property values with
                 | Some list -> Json.items list
@@ -228,7 +225,7 @@ let exit_code how (tool : Tool.tool) input result =
   let is_invalid = Plain.text error "code" = "invalid_input" in
   let is_call = match how with Call _ -> true | Plain _ | Flags _ -> false in
   if Json.has result "outcome" && Plain.text result "outcome" = "needs_clarification" then 3
-  else if not (Json.has result "ok") || Plain.is_ok result then 0
+  else if (not (Json.has result "ok")) || Plain.is_ok result then 0
   else if
     (is_call && is_invalid)
     || Text.starts_with (Plain.text error "message") "Invalid time zone:"
@@ -239,9 +236,7 @@ let exit_code how (tool : Tool.tool) input result =
 
 (** What a result looks like, and the exit code. *)
 let render how options (tool : Tool.tool) input db answer =
-  let json value =
-    (if options.compact then Json.print value else Json.print_pretty value) ^ "\n"
-  in
+  let json value = (if options.compact then Json.print value else Json.print_pretty value) ^ "\n" in
   let result = Tool.to_json answer in
   match how with
   | Plain (command, values) ->
@@ -277,8 +272,7 @@ let refuse how options (tool : Tool.tool) input problems =
   match how with
   | Call _ ->
       let answer = Tool.to_json (Tool.refuse message message ~recovery:message) in
-      Host.out
-        ((if options.compact then Json.print answer else Json.print_pretty answer) ^ "\n");
+      Host.out ((if options.compact then Json.print answer else Json.print_pretty answer) ^ "\n");
       fail message
   | Plain _ | Flags _ -> fail ~code:1 message
 
@@ -357,7 +351,7 @@ let show_delivery options id args =
     let found =
       Opening.run (path_of options) ~read_only:true (fun db ->
           Option.map
-            (fun ((delivery : Delivery.t), _ as found) ->
+            (fun (((delivery : Delivery.t), _) as found) ->
               let target =
                 List.find_opt (fun (hook : Hook.t) -> hook.id = delivery.target_id) (Hook.list db)
               in
@@ -367,8 +361,10 @@ let show_delivery options id args =
               in
               Json.record
                 (Json.fields shown
-                @ [ ("target", Encode.nullable Encode.hook target); ("eventIds", Json.list Fun.id ids) ]
-                ))
+                @ [
+                    ("target", Encode.nullable Encode.hook target);
+                    ("eventIds", Json.list Fun.id ids);
+                  ]))
             (List.find_opt
                (fun ((delivery : Delivery.t), _) -> delivery.id = id)
                (Delivery.list db ~all:true ~quest_id:None)))
@@ -405,10 +401,7 @@ let run_named options command args =
       Exit
         (fail
            ("Unknown command: " ^ command ^ "."
-           ^
-           match suggest command with
-           | Some known -> " Did you mean " ^ known ^ "?"
-           | None -> ""))
+           ^ match suggest command with Some known -> " Did you mean " ^ known ^ "?" | None -> ""))
   | Some tool when has_help args -> describe tool
   | Some tool -> run_tool (Flags args) options tool
 
@@ -487,9 +480,7 @@ let run argv =
     if Host.env "GHOSTPAW_OUTPUT" = Some "json" && not (List.mem "--json" argv) then with_json argv
     else argv
   in
-  let options =
-    { db = None; compact = false; quiet = Host.env "GHOSTPAW_QUIET" = Some "1" }
-  in
+  let options = { db = None; compact = false; quiet = Host.env "GHOSTPAW_QUIET" = Some "1" } in
   match global options [] argv with
   | exception Opening.Refused { message; _ } -> Exit (fail message)
   | options, args -> (

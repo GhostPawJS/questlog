@@ -138,6 +138,7 @@ let review db view input ~now =
 
 let run db input =
   let view = Json.to_text (Json.get input "view") and filters = Json.get input "filters" in
+  Tool.guard ~summary:("Could not review `" ^ view ^ "`.") @@ fun () ->
   let now = Decode.now input in
   match check ~view ~counts:(Option.is_some (Decode.text input "countBy")) filters with
   | Some answer -> answer

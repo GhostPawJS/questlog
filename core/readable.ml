@@ -38,7 +38,7 @@ let rec lines ~indent key value =
     | items when not (List.exists Json.is_container items) ->
         [ indent ^ Text.concat ", " (List.map (scalar key) items) ]
     | items ->
-        List.concat
+        Slice.concat
           (List.mapi
              (fun index item ->
                let shown = lines ~indent key item in
@@ -47,7 +47,7 @@ let rec lines ~indent key value =
   else if Json.is_object value then
     match Json.fields value with
     | [] -> [ indent ^ "-" ]
-    | fields -> List.concat_map (fun (name, item) -> field ~indent name item) fields
+    | fields -> Slice.concat_map (fun (name, item) -> field ~indent name item) fields
   else [ indent ^ scalar key value ]
 
 and field ~indent name item =

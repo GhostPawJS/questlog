@@ -17,6 +17,10 @@ let definition marker =
 let markerLookup =
   Json.record (List.map (fun marker -> (Marker.id marker, definition marker)) Marker.all)
 
+(** What is no text names no state, even if it looks like one. *)
+let state_of input =
+  match Json.get input "state" with state when Json.is_text state -> Json.to_text state | _ -> ""
+
 let quest_state name =
   List.find_opt
     (fun state -> State.quest_name state = name)
@@ -27,14 +31,13 @@ let deriveQuestMarkerId input =
   let deferred =
     match Decode.number input "notBeforeAt" with Some at -> at > now | None -> false
   in
-  let state = Option.value (quest_state (Json.display (Json.get input "state"))) ~default:State.Open in
+  let state = Option.value (quest_state (state_of input)) ~default:State.Open in
   Encode.marker
-    (Marker.of_quest state
-       ~available:(Decode.flag input "available")
+    (Marker.of_quest state ~available:(Decode.flag input "available")
        ~unclaimed:(Decode.flag input "hasUnclaimedReward")
        ~deferred
        ~blocked:(Json.to_number (Json.get input "blockerCount") > 0.))
 
 let deriveRumorMarkerId input =
-  let is_open = Json.display (Json.get input "state") = State.rumor_name Unsettled in
+  let is_open = state_of input = State.rumor_name Unsettled in
   Encode.marker (Marker.of_rumor (if is_open then Unsettled else Settled))

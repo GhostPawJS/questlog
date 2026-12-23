@@ -8,6 +8,7 @@ type param
 type outcome
 
 external exec : t -> string -> unit = "exec" [@@mel.send]
+external is_open : t -> bool = "isOpen" [@@mel.get]
 external close : t -> unit = "close" [@@mel.send]
 
 (** Rows as arrays take half the time of objects; a stand-in for [DatabaseSync] may not know them.
@@ -186,8 +187,9 @@ let is_patient db = is_among patients db
 
 let attempt db body =
   let depth = Option.value (depth_of depths db) ~default:0 in
-  Nesting.attempt ~exec:(exec db) ~is_patient:(is_patient db) ~depth
-    ~set_depth:(set_depth depths db) body
+  Nesting.attempt ~exec:(exec db)
+    ~is_idle:(fun () -> is_idle db)
+    ~is_patient:(is_patient db) ~depth ~set_depth:(set_depth depths db) body
 
 let transaction db body = Nesting.transaction (attempt db) body
 
@@ -195,15 +197,7 @@ let transaction db body = Nesting.transaction (attempt db) body
     transaction of its own open. *)
 let atomically db body =
   if Option.value (depth_of depths db) ~default:0 > 0 || is_idle db then transaction db body
-  else (
-    exec db "SAVEPOINT questlog_0";
-    match body () with
-    | result ->
-        exec db "RELEASE SAVEPOINT questlog_0";
-        result
-    | exception error ->
-        (try exec db "ROLLBACK TO SAVEPOINT questlog_0; RELEASE SAVEPOINT questlog_0" with _ -> ());
-        Fault.rethrow error)
+  else Nesting.within (exec db) body
 
 (* {1 Opening} — command line and MCP server only. *)
 

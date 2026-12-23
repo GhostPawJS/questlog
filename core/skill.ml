@@ -2,16 +2,17 @@
 
 (* {1 Parameters of tools} *)
 
-let merge fields more = List.fold_left (fun all (name, value) -> Json.assign all name value) fields more
+let merge fields more =
+  List.fold_left (fun all (name, value) -> Json.assign all name value) fields more
 
 (** What an object takes, whichever branch of it is meant. *)
 let properties (schema : Json_schema.t) =
   List.fold_left
     (fun all (branch : Json_schema.t) -> merge all branch.properties)
-    schema.properties schema.one_of
+    schema.properties (Json_schema.branches schema)
 
 let type_name (schema : Json_schema.t) =
-  match schema.types with [] -> "oneOf" | types -> Text.concat "," types
+  match Json_schema.kinds schema with [] -> "oneOf" | types -> Text.concat "," types
 
 let describe name (property : Json_schema.t) (nested : Json_schema.t) =
   match property.description with
@@ -24,20 +25,23 @@ let describe name (property : Json_schema.t) (nested : Json_schema.t) =
       match (fields, property.items) with
       | _ :: _, _ -> "Object: " ^ Text.concat ", " (List.map field fields)
       | [], Some items ->
-          "Array of " ^ if List.is_empty items.types then "values" else type_name items
+          "Array of "
+          ^ if List.is_empty (Json_schema.kinds items) then "values" else type_name items
       | [], None -> "Value for " ^ name)
 
 (** One row for each parameter, and for each one within it. *)
 let rec rows ?(prefix = "") (schema : Json_schema.t) =
   let required =
     schema.required
-    @ List.concat_map (fun (branch : Json_schema.t) -> branch.required) schema.one_of
+    @ Slice.concat_map
+        (fun (branch : Json_schema.t) -> branch.required)
+        (Json_schema.branches schema)
   in
   let row (name, (property : Json_schema.t)) =
     let nested = Option.value property.items ~default:property in
     let values =
-      if List.is_empty property.enum then ""
-      else Text.concat ", " (List.map Json.display property.enum) ^ ". "
+      if List.is_empty (Json_schema.choices property) then ""
+      else Text.concat ", " (List.map Json.display (Json_schema.choices property)) ^ ". "
     in
     let description = Text.replace_all (describe name property nested) "|" "\\|" in
     (prefix ^ name ^ " | " ^ type_name property ^ " | "
@@ -47,7 +51,7 @@ let rec rows ?(prefix = "") (schema : Json_schema.t) =
     :: rows nested
          ~prefix:(prefix ^ name ^ (if Option.is_some property.items then "[]" else "") ^ ".")
   in
-  List.concat_map row (properties schema)
+  Slice.concat_map row (properties schema)
 
 (* {1 The document} *)
 
@@ -55,7 +59,7 @@ let quoted text = Json.print (Json.text text)
 
 let actions (schema : Json_schema.t) =
   match List.assoc_opt "action" schema.properties with
-  | Some { enum = _ :: _ as actions; _ } -> List.map Option.some (Slice.take 3 actions)
+  | Some { enum = Some (_ :: _ as actions); _ } -> List.map Option.some (Slice.take 3 actions)
   | _ -> [ None ]
 
 let tool_section (tool : Tool.tool) =
@@ -85,7 +89,7 @@ let tool_section (tool : Tool.tool) =
 
 let views =
   match List.assoc_opt "view" Tool_review_questlog.schema.properties with
-  | Some view -> List.map Json.display view.enum
+  | Some view -> List.map Json.display (Json_schema.choices view)
   | None -> []
 
 let heading = "# " ^ Manual.name ^ "\n\n"
@@ -124,7 +128,7 @@ let appendix () =
         database.";
        "";
      ]
-    @ List.concat_map tool_section Tools.all
+    @ Slice.concat_map tool_section Tools.all
     @ [ "### Workflow guides"; "" ]
     @ List.map
         (fun (guide : Guides.t) ->

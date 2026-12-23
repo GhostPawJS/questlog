@@ -52,7 +52,7 @@ value questlog_db_exec(value db, value sql) {
   /* This may wait for a lock that another domain can only release while the runtime is free. */
   char *text = caml_stat_strdup(String_val(sql));
   int rc;
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   rc = sqlite3_exec(DB(db), text, NULL, NULL, NULL);
   caml_leave_blocking_section();
   caml_stat_free(text);
@@ -65,7 +65,7 @@ value questlog_db_prepare(value db, value sql) {
   sqlite3_stmt *stmt = NULL;
   char *text = caml_stat_strdup(String_val(sql));
   int rc;
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   rc = sqlite3_prepare_v3(DB(db), text, -1, SQLITE_PREPARE_PERSISTENT, &stmt, NULL);
   caml_leave_blocking_section();
   caml_stat_free(text);
@@ -129,7 +129,7 @@ value questlog_db_bind(value stmt, value params) {
 static int step(sqlite3_stmt *stmt) {
   int rc;
   if (sqlite3_stmt_busy(stmt)) return sqlite3_step(stmt);
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   rc = sqlite3_step(stmt);
   caml_leave_blocking_section();
   return rc;

@@ -62,6 +62,7 @@ let error ?data id code message =
 
 let parse_error = error Json.null (-32700) "Parse error"
 let texts = Json.list Json.text
+
 let tool_json (tool : tool) =
   Json.record
     ((("name", Json.text tool.name) :: Encode.optional "title" Json.text tool.title)
@@ -71,7 +72,10 @@ let tool_json (tool : tool) =
         ("annotations", tool.annotations ());
       ])
 
-let content text = ("content", Json.list Fun.id [ Json.record [ ("type", Json.text "text"); ("text", Json.text text) ] ])
+let content text =
+  ( "content",
+    Json.list Fun.id [ Json.record [ ("type", Json.text "text"); ("text", Json.text text) ] ] )
+
 let cacheable = [ ("ttlMs", Json.int 60000); ("cacheScope", Json.text "public") ]
 
 let is_request message =
@@ -157,7 +161,8 @@ let handle server message =
         | "tools/list" ->
             Reply
               (result
-                 (("tools", Json.list tool_json (server.tools ())) :: (if modern then cacheable else [])))
+                 (("tools", Json.list tool_json (server.tools ()))
+                 :: (if modern then cacheable else [])))
         | "tools/call" -> (
             let name = Json.get params "name" in
             let wanted (tool : tool) = Json.is_text name && Json.to_text name = tool.name in
@@ -178,24 +183,35 @@ let handle server message =
                 | [] ->
                     let finish value ~is_error =
                       result
-                        ((content (Json.print value)
-                         :: (if Json.is_object value then [ ("structuredContent", value) ] else []))
+                        (content (Json.print value)
+                         :: (if Json.is_object value then [ ("structuredContent", value) ] else [])
                         @ [ ("isError", Json.boolean is_error) ])
                     in
                     Call { tool = tool.name; input; finish; crash = failed }))
         | _ -> Reply (error id (-32601) "Method not found")
 
 let destructive_words =
-  [ "delete"; "retire"; "merge"; "trash"; "hide"; "remove"; "replace"; "archive"; "abandon"; "dismiss" ]
+  [
+    "delete";
+    "retire";
+    "merge";
+    "trash";
+    "hide";
+    "remove";
+    "replace";
+    "archive";
+    "abandon";
+    "dismiss";
+  ]
 
 (** Whether some action of a tool takes something away. *)
 let is_destructive (schema : Json_schema.t) =
   match List.assoc_opt "action" schema.properties with
   | None -> false
-  | Some { enum; _ } ->
+  | Some about ->
       List.exists
         (fun action -> List.exists (Text.contains (Json.display action)) destructive_words)
-        enum
+        (Json_schema.choices about)
 
 (** The questlog server definition. *)
 let questlog () =
@@ -208,11 +224,9 @@ let questlog () =
           ~when_not_to_use:(Some tool.when_not_to_use);
       schema = tool.schema;
       annotations =
-        (fun () ->
-          annotations ~read_only:tool.read_only ~destructive:(is_destructive tool.schema));
+        (fun () -> annotations ~read_only:tool.read_only ~destructive:(is_destructive tool.schema));
     }
   in
   let tools = List.map publish Tools.all in
   make ~name:"ghostpaw-questlog" ~version:Version.current ~title:(Some "Questlog")
-    ~instructions:(Some Manual.instructions)
-    (fun () -> tools)
+    ~instructions:(Some Manual.instructions) (fun () -> tools)

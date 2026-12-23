@@ -19,10 +19,10 @@ let schema_version db =
 let closing db run =
   match run db with
   | value ->
-      Db.close db;
+      if Db.is_open db then Db.close db;
       value
   | exception error ->
-      Db.close db;
+      (try Db.close db with _ -> ());
       Fault.rethrow error
 
 (* {1 Reading} *)
@@ -33,9 +33,9 @@ let check_schema db ~may_wait =
   match
     Db.check db
       "SELECT repeatable_quests.tz, hook_targets.headers FROM quests, rumors, questlines, \
-       repeatable_quests, quest_unlocks, quest_rewards, repeatable_quest_rewards, tags, quest_tags, \
-       repeatable_quest_tags, quests_fts, rumors_fts, hook_targets, hook_events, hook_assignments, \
-       hook_deliveries, hook_settings, due_claims LIMIT 0"
+       repeatable_quests, quest_unlocks, quest_rewards, repeatable_quest_rewards, tags, \
+       quest_tags, repeatable_quest_tags, quests_fts, rumors_fts, hook_targets, hook_events, \
+       hook_assignments, hook_deliveries, hook_settings, due_claims LIMIT 0"
   with
   | () -> ()
   | exception error ->
@@ -45,7 +45,8 @@ let check_schema db ~may_wait =
         else
           refuse 1
             (message
-           ^ "; database schema needs an upgrade; run ghostpaw-questlog migrate (questlog migrate).")
+           ^ "; database schema needs an upgrade; run ghostpaw-questlog migrate (questlog migrate)."
+            )
       else Fault.rethrow error
 
 let has_sidecar path = Host.exists (path ^ "-wal") || Host.exists (path ^ "-journal")
@@ -70,9 +71,9 @@ let rec lacks_index path left =
   Host.exists (path ^ "-wal")
   && (not (Host.exists (path ^ "-shm")))
   && (left = 0
-     || (
-     Clock.pause ();
-     lacks_index path (left - 1)))
+     ||
+     (Clock.pause ();
+      lacks_index path (left - 1)))
 
 (** Runs [run] on a consistent read-only view.
 
@@ -173,7 +174,7 @@ let create path =
   with
   | upgrade -> (db, upgrade)
   | exception error ->
-      Db.close db;
+      (try Db.close db with _ -> ());
       Fault.rethrow error
 
 (** Like {!create}, and tells the user about an upgrade. *)

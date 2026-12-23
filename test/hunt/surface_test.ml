@@ -9,16 +9,21 @@ let forall = Hunt.Prop.forall
 (* {1 Tools} *)
 
 (** Values for a property: usually of its type, sometimes of another. *)
-let gen_value (schema : Json_schema.t) =
+let rec gen_value (schema : Json_schema.t) =
   Gen.(
     let any = Text_test.gen_json in
     let fitting (schema : Json_schema.t) =
-      match (schema.enum, match schema.types with kind :: _ -> kind | [] -> "") with
+      match
+        ( Option.to_list schema.const @ Json_schema.choices schema,
+          match Json_schema.kinds schema with kind :: _ -> kind | [] -> "" )
+      with
       | (_ :: _ as values), _ -> oneof_list values
       | [], ("integer" | "number") ->
           map Json.number
             (oneof_list [ 0.; 1.; 2.; 3.; -1.; 0.5; 20.; 1e6; 1e18; 1e30; -1e30; 1.75e12 ])
       | [], "boolean" -> map Json.boolean bool
+      | [], _ when not (List.is_empty schema.properties && Option.is_none schema.one_of) ->
+          gen_fields schema (fun _ value -> value)
       | [], ("object" | "array") -> any
       | [], _ -> map Json.text (oneof [ Sample.title; Sample.word; map Unicode.well_formed string ])
     in
@@ -29,25 +34,54 @@ let gen_value (schema : Json_schema.t) =
     in
     oneof_weighted [ (9, typed); (1, any) ])
 
+(** An object; what its action requires is rarely missing. *)
+and gen_fields (schema : Json_schema.t) change =
+  let actions =
+    match List.assoc_opt "action" schema.properties with
+    | Some { enum = Some (_ :: _ as actions); _ } -> List.map Option.some actions
+    | _ -> [ None ]
+  in
+  let branches action =
+    let fits (branch : Json_schema.t) =
+      match (action, List.assoc_opt "action" branch.properties) with
+      | Some action, Some about -> List.is_empty (Json_schema.validate about action)
+      | _ -> true
+    in
+    match List.filter fits (Json_schema.branches schema) with
+    | [] -> [ Json_schema.any ]
+    | fitting -> fitting
+  in
+  let named = Option.fold ~none:"" ~some:Json.to_text in
+  Gen.(
+    oneof_list actions >>= fun action ->
+    oneof_list (branches action) >>= fun branch ->
+    let required = schema.required @ Json_schema.needed schema (named action) @ branch.required in
+    let field (name, about) =
+      let about = Option.value (List.assoc_opt name branch.properties) ~default:about in
+      let present, absent = if List.mem name required then (39, 1) else (2, 3) in
+      let value =
+        match action with
+        | Some action when name = "action" ->
+            oneof_weighted [ (39, return action); (1, gen_value about) ]
+        | _ -> gen_value about
+      in
+      oneof_weighted
+        [
+          (present, map (fun value -> Some (name, change name value)) value); (absent, return None);
+        ]
+    in
+    let others =
+      List.filter (fun (name, _) -> not (List.mem_assoc name schema.properties)) branch.properties
+    in
+    map
+      (fun fields -> Json.record (List.filter_map Fun.id fields))
+      (flatten_list (List.map field (schema.properties @ others))))
+
 (* Moments are counted one by one, so their number stays small here: see the test in model_test. *)
 let harmless name value =
   if name = "now" && Json.to_number value > 1e16 then Json.number Sample.start else value
 
-let gen_input (tool : Tool.tool) =
-  let field (name, schema) =
-    let required = List.mem name tool.schema.required in
-    Gen.(
-      oneof_weighted
-        [
-          ( (if required then 19 else 2),
-            map (fun value -> Some (name, harmless name value)) (gen_value schema) );
-          ((if required then 1 else 3), return None);
-        ])
-  in
-  Gen.(
-    map
-      (fun fields -> Json.record (List.filter_map Fun.id fields))
-      (flatten_list (List.map field tool.schema.properties)))
+let gen_input (tool : Tool.tool) = gen_fields tool.schema harmless
 
 let gen_request =
   Gen.(oneof_list Tools.all >>= fun tool -> map (fun input -> (tool, input)) (gen_input tool))

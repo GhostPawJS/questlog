@@ -10,3 +10,21 @@
    (env_var HUNT_COUNT)))
  (preprocess
   (pps hunt.ppx)))
+
+; What Node.js and release 0.15.0 answered to dates, rules, texts, numbers, JSON and addresses, as
+; test/parity/dates.mjs and test/parity/primitives.mjs recorded it in Berlin.
+
+(rule
+ (with-stdin-from
+  recorded.in
+  (with-stdout-to
+   recorded.out
+   (setenv
+    TZ
+    Europe/Berlin
+    (run ../probe.exe)))))
+
+(rule
+ (alias runtest)
+ (action
+  (diff recorded.expected recorded.out)))

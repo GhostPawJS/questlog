@@ -1,6 +1,7 @@
 // Compares dates and recurrence rules of the native engine with Node.js and the last TypeScript
 // release: node test/parity/dates.mjs <checkout of 0.15.0> [seed] [cases]
 import { spawnSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -178,6 +179,13 @@ for (let index = 0; index < Number(cases); index++) {
 		until,
 	]);
 }
+// RECORD=<path> adds the short ones to <path>.in and <path>.expected, which test/hunt/dune replays.
+if (process.env.RECORD)
+	for (const [index, [answer]] of expected.entries()) {
+		if (answer.length > 600) continue;
+		appendFileSync(`${process.env.RECORD}.in`, `${requests[index]}\n`);
+		appendFileSync(`${process.env.RECORD}.expected`, `${hex(answer)}\n`);
+	}
 const probe = spawnSync('_build/default/test/probe.exe', {
 	input: `${requests.join('\n')}\n`,
 	maxBuffer: 2 ** 31,

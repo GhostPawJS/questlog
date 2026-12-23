@@ -1,6 +1,7 @@
 (** Webhook targets: who is told about which events. *)
 
-let events = [ "quest.due"; "quest.overdue"; "quest.unblocked"; "repeatable.spawned"; "rumor.captured" ]
+let events =
+  [ "quest.due"; "quest.overdue"; "quest.unblocked"; "repeatable.spawned"; "rumor.captured" ]
 
 type draft = {
   url : string;
@@ -23,13 +24,11 @@ let check_url text =
            query key instead";
       Url.href url
 
+let refuse_event name = Fault.other ("unknown event " ^ name ^ "; valid: " ^ Text.concat ", " events)
+
 let check_events chosen =
-  let is_unknown event = not (List.mem event events) in
-  if List.is_empty chosen || List.exists is_unknown chosen then
-    Fault.other
-      ("unknown event "
-      ^ Option.value (List.find_opt is_unknown chosen) ~default:"(empty)"
-      ^ "; valid: " ^ Text.concat ", " events)
+  if List.is_empty chosen then refuse_event "(empty)";
+  List.iter (fun event -> if not (List.mem event events) then refuse_event event) chosen
 
 let is_count value = Num.is_safe value && value >= 0.
 
@@ -76,8 +75,9 @@ let c_id = Db.col 0 "id"
 
 let exists db id =
   Option.is_some
-    (Db.one db "SELECT id FROM hook_targets WHERE id = ?" [ Db.of_int id ] (fun row ->
-         Db.int row c_id))
+    (Db.one db "SELECT id FROM hook_targets WHERE id = ?"
+       [ Db.of_int id ]
+       (fun row -> Db.int row c_id))
 
 (* {1 Listing} *)
 
@@ -114,8 +114,7 @@ let list db =
      t.id AND (a.delivery_id IS NULL OR d.status = 'pending')) AS pending, (SELECT COUNT(*) FROM \
      hook_deliveries d WHERE d.target_id = t.id AND d.status = 'failed') AS failed FROM \
      hook_targets t ORDER BY id"
-    []
-    (fun row ->
+    [] (fun row ->
       {
         id = Db.int row c_id;
         header_names = List.map fst (Json.fields (Json.parse (Db.text row c_headers)));

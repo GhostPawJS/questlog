@@ -90,8 +90,8 @@ let quest_table db id ~now =
   let ended = if quest.success = Some true then "finished" else "abandoned" in
   let delivery ((delivery : Delivery.t), _) =
     ( "delivery",
-      delivery.id ^ " target " ^ Num.show delivery.target_id ^ " " ^ delivery.status
-      ^ " attempts " ^ Num.show delivery.attempts )
+      delivery.id ^ " target " ^ Num.show delivery.target_id ^ " " ^ delivery.status ^ " attempts "
+      ^ Num.show delivery.attempts )
   in
   table
     ([
@@ -118,7 +118,7 @@ let other_table entity detail ~now =
   in
   let field name label = maybe label Json.display (given detail name) in
   table
-    (List.concat
+    (Slice.concat
        [
          field "id" "id";
          field "title" "title";
@@ -164,8 +164,8 @@ let result db result =
     | Some item, _, _, _, _ ->
         let detail = Json.get item "detail" in
         (match Json.items (Json.get result "entities") with
-        | entity :: _ when text item "kind" <> "quest" -> other_table entity detail ~now
-        | _ -> quest_table db (Json.to_int (Json.get detail "id")) ~now)
+          | entity :: _ when text item "kind" <> "quest" -> other_table entity detail ~now
+          | _ -> quest_table db (Json.to_int (Json.get detail "id")) ~now)
         ^ "\n"
     | None, None, None, None, None ->
         one_line summary
@@ -213,14 +213,13 @@ let tick result ~dry_run =
     in
     let preview () =
       Json.print_pretty
-        (Json.record
-           [ ("events", Json.get data "events"); ("batches", Json.get data "batches") ])
+        (Json.record [ ("events", Json.get data "events"); ("batches", Json.get data "batches") ])
       ^ "\n"
     in
     claimed
     ^ Num.show (List.length (Json.items (Json.get data "events")))
-    ^ " events found; " ^ text data "sent" ^ " deliveries sent, " ^ text data "queued"
-    ^ " queued, " ^ text data "retrying" ^ " retrying, " ^ text data "failed" ^ " failed.\n"
+    ^ " events found; " ^ text data "sent" ^ " deliveries sent, " ^ text data "queued" ^ " queued, "
+    ^ text data "retrying" ^ " retrying, " ^ text data "failed" ^ " failed.\n"
     ^ if dry_run then preview () else ""
 
 (** The answer with each time in readable form next to its number. *)
@@ -229,12 +228,11 @@ let rec with_dates value =
   else if not (Json.is_object value) then value
   else
     Json.record
-      (List.concat_map
+      (Slice.concat_map
          (fun (name, item) ->
            let field = (name, with_dates item) in
            if
-             Text.ends_with name "At" && Json.is_number item
-             && Moment.is_time (Json.to_number item)
+             Text.ends_with name "At" && Json.is_number item && Moment.is_time (Json.to_number item)
            then [ field; (name ^ "Iso", Json.text (Calendar.iso (Json.to_number item))) ]
            else [ field ])
          (Json.fields value))

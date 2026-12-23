@@ -216,7 +216,7 @@ let select db request ~now =
             List.for_all (fun name -> List.mem name names) required
           in
           let occurrences =
-            List.concat_map
+            Slice.concat_map
               (fun (repeatable : Repeatable.t) ->
                 let names = tags repeatable.id in
                 if is_wanted names then

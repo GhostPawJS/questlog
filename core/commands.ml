@@ -46,11 +46,16 @@ let json = argument "json" "Print the full tool result as JSON." ~kind:Boolean
 
 let command name about ?(positionals = []) ?(flags = []) ?(adapt = fun _ result -> result)
     ?(show = fun _ db result -> Plain.result db result) tool input =
-  { spec = { command = name; about; positionals; flags = flags @ [ json ] }; tool; input; adapt; show }
+  {
+    spec = { command = name; about; positionals; flags = flags @ [ json ] };
+    tool;
+    input;
+    adapt;
+    show;
+  }
 
 let due =
-  command "due" "Select due work; optionally claim per consumer or release a claim."
-    Tool_due.tool
+  command "due" "Select due work; optionally claim per consumer or release a claim." Tool_due.tool
     ~flags:
       [
         argument "within" "Duration (15m, 2h, 1d, 7d); default 0m.";
@@ -84,11 +89,8 @@ let repeatable =
     (fun values ->
       let zone = if has values "tz" then Some (text values "tz") else None in
       let zone = if zone = Some "none" then None else zone in
-      (try Repeatable.check_zone zone
-       with error -> Args.usage_error (Fault.describe error));
-      let tz =
-        if has values "tz" then [ ("tz", Encode.text zone) ] else []
-      in
+      (try Repeatable.check_zone zone with error -> Args.usage_error (Fault.describe error));
+      let tz = if has values "tz" then [ ("tz", Encode.text zone) ] else [] in
       let is_filled name = has values name && text values name <> "" in
       if text values "action" = "revise" then
         if has values "id" && has values "tz" then
@@ -127,13 +129,11 @@ let quest =
       if Text.is_blank (text values "title") then
         Args.usage_error
           ("Invalid title " ^ Json.print (value values "title") ^ ": must not be empty");
-      ("action", Json.text "revise_title")
-      :: pass values [ ("id", "questId"); ("title", "title") ])
+      ("action", Json.text "revise_title") :: pass values [ ("id", "questId"); ("title", "title") ])
 
 let tick =
   command "tick" "Detect events and deliver outbound webhooks once." Tool_manage_hooks.tool
-    ~flags:
-      [ argument "dry-run" "" ~kind:Boolean; argument "claim" ""; argument "within" "" ]
+    ~flags:[ argument "dry-run" "" ~kind:Boolean; argument "claim" ""; argument "within" "" ]
     ~show:(fun values _ result -> Plain.tick result ~dry_run:(is_on values "dryRun"))
     (fun values ->
       ("action", Json.text "tick")
@@ -172,9 +172,8 @@ let add =
     | error -> Args.usage_error (Fault.message error)
   in
   let tags values =
-    List.concat_map
-      (fun tag ->
-        List.filter (( <> ) "") (List.map Text.trim (Text.split (Json.display tag) ",")))
+    Slice.concat_map
+      (fun tag -> List.filter (( <> ) "") (List.map Text.trim (Text.split (Json.display tag) ",")))
       (Json.items (value values "tag"))
   in
   command "add"
@@ -211,7 +210,7 @@ let add =
       let due = if has values "due" then [ ("dueAt", due values) ] else [] in
       let tags = if has values "tag" then [ ("tags", Json.list Json.text (tags values)) ] else [] in
       let quest =
-        List.concat
+        Slice.concat
           [
             [ ("title", title); ("objective", objective) ];
             tags;
@@ -281,8 +280,7 @@ let list =
       if has values "tag" && not (Text.starts_with view "quests.") then
         Args.usage_error "--tag requires a quest view";
       let filters =
-        if has values "tag" then
-          [ ("filters", Json.record [ ("tagNames", value values "tag") ]) ]
+        if has values "tag" then [ ("filters", Json.record [ ("tagNames", value values "tag") ]) ]
         else []
       in
       (("view", Json.text view) :: pass values (same [ "countBy" ])) @ filters)
@@ -344,19 +342,13 @@ let start =
       @ time
       @ pass values (same [ "force" ]))
 
-let all =
-  [
-    due; repeatable; drop; quest; tick; review; add; list; done_; search; show; start;
-  ]
-
+let all = [ due; repeatable; drop; quest; tick; review; add; list; done_; search; show; start ]
 let find name = List.find_opt (fun command -> command.spec.command = name) all
 
 exception Bad_input of string
 
 let input command values =
-  let below name least =
-    has values name && Json.to_number (value values name) < least
-  in
+  let below name least = has values name && Json.to_number (value values name) < least in
   if below "limit" 1. then
     raise (Bad_input ("Limit " ^ text values "limit" ^ " must be at least 1"));
   if below "offset" 0. then Args.usage_error "Offset must be at least 0";

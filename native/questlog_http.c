@@ -109,7 +109,7 @@ value questlog_post_all(value requests, value milliseconds) {
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ignore);
     curl_multi_add_handle(multi, curl);
   }
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   perform(multi, exchanges, count);
   for (mlsize_t i = 0; i < count; i++) {
     if (exchanges[i].curl == NULL) continue;

@@ -1,11 +1,6 @@
 (** What tools answer: a summary for people, references and hints for models, data for programs. *)
 
-type failure = {
-  kind : string;
-  code : string;
-  message : string;
-  recovery : string option;
-}
+type failure = { kind : string; code : string; message : string; recovery : string option }
 
 type body =
   | Success of Json.t
@@ -92,12 +87,13 @@ let titled kind id title = id_fields kind id @ [ ("title", Json.text title) ]
 let quest_fields (detail : Detail.t) =
   titled "quest" detail.quest.id detail.quest.title
   @ [
-      ("markerId", Encode.marker detail.marker);
-      ("state", Json.text (State.quest_name detail.state));
+      ("markerId", Encode.marker detail.marker); ("state", Json.text (State.quest_name detail.state));
     ]
 
 let quest_ref detail = Json.record (quest_fields detail)
-let life archived_at = ("state", Json.text (if Option.is_none archived_at then "active" else "archived"))
+
+let life archived_at =
+  ("state", Json.text (if Option.is_none archived_at then "active" else "archived"))
 
 let questline_fields (questline : Questline.t) =
   titled "questline" questline.id questline.title @ [ life questline.archived_at ]
@@ -120,7 +116,8 @@ let rumor_ref rumor = Json.record (rumor_fields rumor)
 let reward_ref (reward : Reward.t) =
   Json.record
     (titled "reward" reward.id reward.name
-    @ [ ("state", Json.text (if Option.is_none reward.claimed_at then "unclaimed" else "claimed")) ])
+    @ [ ("state", Json.text (if Option.is_none reward.claimed_at then "unclaimed" else "claimed")) ]
+    )
 
 (* {1 Items of lists} *)
 
@@ -172,7 +169,9 @@ let hit_item (hit : Search.hit) =
 (** The reference in an item. *)
 let item_ref item =
   Json.record
-    (List.map (fun name -> (name, Json.get item name)) [ "kind"; "id"; "title"; "markerId"; "state" ])
+    (List.map
+       (fun name -> (name, Json.get item name))
+       [ "kind"; "id"; "title"; "markerId"; "state" ])
 
 (* {1 Hints} *)
 
@@ -187,8 +186,7 @@ let hint kind message tool suggested =
 
 let inspect_next ?message kind id =
   hint "inspect_item"
-    (Option.value message
-       ~default:("Inspect " ^ kind ^ " " ^ Num.show id ^ " for full detail."))
+    (Option.value message ~default:("Inspect " ^ kind ^ " " ^ Num.show id ^ " for full detail."))
     "inspect_questlog_item"
     (Json.record [ ("target", id_ref kind id) ])
 
@@ -294,10 +292,10 @@ let quest_shape (schema : Json_schema.t) =
   | Some quest ->
       let field (name, (property : Json_schema.t)) =
         let expected =
-          if not (List.is_empty property.one_of) then
+          if Option.is_some property.one_of then
             "epoch ms >= 1e12 | ISO datetime | YYYY-MM-DD | today | tomorrow | +Nd/+Nh (optional)"
           else
-            Text.concat "," property.types
+            Text.concat "," (Json_schema.kinds property)
             ^ if List.mem name quest.required then "" else " (optional)"
         in
         (name, Json.text expected)

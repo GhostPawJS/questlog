@@ -62,15 +62,22 @@ let list db ~all ~quest_id =
 
 (* {1 Sending} *)
 
-type claim = { delivery : t; url : string; secret : string; token : string  (** fences off others *) }
+type claim = {
+  delivery : t;
+  url : string;
+  secret : string;
+  token : string;  (** fences off others *)
+}
+
 type request = { url : string; headers : (string * string) list; body : string }
 
 let lease = 120_000.
 
 let custom_headers db id =
   let saved =
-    Db.one db "SELECT headers FROM hook_targets WHERE id = ?" [ Db.of_int id ] (fun row ->
-        Db.text row (Db.col 0 "headers"))
+    Db.one db "SELECT headers FROM hook_targets WHERE id = ?"
+      [ Db.of_int id ]
+      (fun row -> Db.text row (Db.col 0 "headers"))
   in
   List.map
     (fun (name, value) -> (name, Json.display value))
@@ -95,7 +102,9 @@ let request db { delivery; url; secret; _ } ~now =
       ("x-questlog-signature", "sha256=" ^ Crypto.hmac_sha256 ~key:secret (timestamp ^ "." ^ body));
     ]
   in
-  let set headers (name, value) = List.remove_assoc name headers @ [ (name, value) ] in
+  let set headers (name, value) =
+    List.filter (fun (known, _) -> known <> name) headers @ [ (name, value) ]
+  in
   let agent = ("user-agent", "questlog/" ^ Version.current) in
   let headers = List.fold_left set [ agent ] (custom_headers db delivery.target_id @ own) in
   { url; headers; body }
@@ -114,7 +123,8 @@ let settle db { delivery; token; _ } outcome ~now =
   let is_delivered = match status with Some code -> code >= 200 && code < 300 | None -> false in
   Db.transaction db (fun () ->
       let is_ours =
-        Db.one db "SELECT id FROM hook_targets WHERE id = ? AND claim = ?" [ target; Db.of_text token ]
+        Db.one db "SELECT id FROM hook_targets WHERE id = ? AND claim = ?"
+          [ target; Db.of_text token ]
           (fun _ -> true)
       in
       if Option.is_some is_ours then (
@@ -133,7 +143,8 @@ let settle db { delivery; token; _ } outcome ~now =
             Db.of_real (now +. Num.min 3_600_000. doubled +. jitter);
             Db.of_text delivery.id;
           ];
-        Db.run db "UPDATE hook_targets SET claim = NULL, lease_until = NULL WHERE id = ? AND claim = ?"
+        Db.run db
+          "UPDATE hook_targets SET claim = NULL, lease_until = NULL WHERE id = ? AND claim = ?"
           [ target; Db.of_text token ];
         Db.run db
           "DELETE FROM hook_deliveries WHERE target_id = ? AND status = 'delivered' AND id NOT IN \
