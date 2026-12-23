@@ -232,6 +232,18 @@ let rec validate ?(path = "$") schema input =
     in
     Slice.concat [ enum; const; branches; fields; items ]
 
+(** Problems with the choices alone, such as an action that does not exist. *)
+let rec validate_choices ?(path = "$") schema input =
+  let check (name, property) =
+    let value = Json.get input name and path = path ^ "." ^ name in
+    if Option.is_some property.enum then
+      if Json.has input name || List.mem name schema.required then validate ~path property value
+      else []
+    else if Json.is_object value then validate_choices ~path property value
+    else []
+  in
+  Slice.concat_map check schema.properties
+
 (* {1 Examples} *)
 
 let unique names =

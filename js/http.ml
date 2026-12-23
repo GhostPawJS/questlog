@@ -7,26 +7,29 @@ let longest_wait = 5000.
 let global_fetch : fetch = [%mel.raw "(url, options) => globalThis.fetch(url, options)"]
 let default = { clock = Clock.now; fetch = global_fetch; timeout = longest_wait }
 
-(* A status, or the class of the error: its message may tell what must stay secret. *)
-let post : fetch -> string -> Json.t -> string -> float -> (float, string) result Js.Promise.t =
-  let run : fetch -> string -> Json.t -> string -> float -> Json.t Js.Promise.t =
-    [%mel.raw
-      {|async (fetch, url, headers, body, timeout) => {
+type answer = { status : float Js.Nullable.t; error : string Js.Nullable.t }
+
+let post : fetch -> string -> Json.t -> string -> float -> answer Js.Promise.t =
+  [%mel.raw
+    {|async (fetch, url, headers, body, timeout) => {
+	let status;
 	try {
 		const signal = AbortSignal.timeout(timeout);
 		const response = await fetch(url, { method: 'POST', redirect: 'error', headers, body, signal });
+		status = response.status;
 		await response.body?.cancel();
-		return response.status;
+		return { status };
 	} catch (error) {
-		return ['TimeoutError', 'AbortError'].includes(error?.name) ? error.name : 'NetworkError';
+		const known = ['TimeoutError', 'AbortError'].includes(error?.name);
+		return { status, error: known ? error.name : 'NetworkError' };
 	}
 }|}]
-  in
-  fun fetch url headers body timeout ->
-    Later.map
-      (fun answer ->
-        if Json.is_number answer then Ok (Json.to_number answer) else Error (Json.to_text answer))
-      (run fetch url headers body timeout)
+
+let outcome { status; error } =
+  match (Js.Nullable.toOption status, Js.Nullable.toOption error) with
+  | Some status, None -> Delivery.Status (int_of_float status)
+  | Some status, Some error -> Broken_off (int_of_float status, error)
+  | None, error -> Failed (Option.value error ~default:"NetworkError")
 
 external all : 'a Js.Promise.t array -> 'a array Js.Promise.t = "all" [@@mel.scope "Promise"]
 
@@ -35,13 +38,7 @@ let settle { clock; fetch; timeout } db claims =
     let { Delivery.url; headers; body } = Delivery.request db claim ~now:(clock ()) in
     let headers = Json.record (List.map (fun (name, value) -> (name, Json.text value)) headers) in
     Later.map
-      (fun answer ->
-        let outcome =
-          match answer with
-          | Ok status -> Delivery.Status (int_of_float status)
-          | Error error -> Failed error
-        in
-        Delivery.settle db claim outcome ~now:(clock ()))
+      (fun answer -> Delivery.settle db claim (outcome answer) ~now:(clock ()))
       (post fetch url headers body timeout)
   in
   Later.map Array.to_list (all (Array.of_list (List.map send claims)))

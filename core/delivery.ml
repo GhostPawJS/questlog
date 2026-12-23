@@ -109,7 +109,11 @@ let request db { delivery; url; secret; _ } ~now =
   let headers = List.fold_left set [ agent ] (custom_headers db delivery.target_id @ own) in
   { url; headers; body }
 
-type outcome = Status of int | Failed of string  (** the class of the error, never its message *)
+(** What came of a request. Errors are named by their class: their message may tell a secret. *)
+type outcome =
+  | Status of int
+  | Failed of string
+  | Broken_off of int * string  (** a status and then an error, which changes nothing about it *)
 
 let most_attempts = 8
 let kept = 500
@@ -118,7 +122,10 @@ let kept = 500
 let settle db { delivery; token; _ } outcome ~now =
   let target = Db.of_int delivery.target_id in
   let status, error =
-    match outcome with Status code -> (Some code, None) | Failed error -> (None, Some error)
+    match outcome with
+    | Status code -> (Some code, None)
+    | Failed error -> (None, Some error)
+    | Broken_off (code, error) -> (Some code, Some error)
   in
   let is_delivered = match status with Some code -> code >= 200 && code < 300 | None -> false in
   Db.transaction db (fun () ->

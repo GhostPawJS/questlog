@@ -18,8 +18,9 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 - The npm library refuses numbers given as text in input objects, which its types never allowed.
 - Tool inputs that cannot be decoded are reported as invalid input instead of an internal error.
 - `watch` ends when nobody reads its output any more.
-- The native binaries send webhooks through libcurl and, like the npm package, use no proxy. They take a final answer that follows an interim one, such as `100 Continue`. In host names outside ASCII they only fold case and full-width letters, and they do not check names that begin with `xn--`.
+- The native binaries send webhooks through libcurl and, like the npm package, use no proxy. They take a final answer that follows an interim one, such as `100 Continue`. They also accept answers with bare line feeds or very long headers. In host names outside ASCII they only fold case and full-width letters, and they do not check names that begin with `xn--`.
 - An empty `TZ` counts as none instead of failing.
+- The bare `*ToolHandler` functions of tools that write answer an unknown action or target kind with an error. Whole numbers beyond 2^53 are refused as ids instead of not being found.
 - Where the native binaries order names by the alphabet, as in `list --count-by tag`, symbols, emoji and some scripts come after the letters.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 

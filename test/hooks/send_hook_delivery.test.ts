@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { test } from 'node:test';
 import { hooks, write } from '@ghostpaw/questlog';
 import { questlogVersion } from '../support/core.ts';
@@ -137,5 +138,42 @@ test('injected transport observes the timeout signal without a listener', async 
 		assert.equal(listDeliveries(db)[0]?.lastAttemptAt, 3);
 	} finally {
 		db.close();
+	}
+});
+
+test('an answer counts although the injected transport has read it', async () => {
+	const server = createServer((request, response) => {
+		request.resume();
+		response.statusCode = Number(request.url?.slice(1));
+		response.end('received');
+	});
+	await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+	const { port } = server.address() as AddressInfo;
+	try {
+		for (const [code, status] of [
+			[200, 'delivered'],
+			[500, 'pending'],
+		]) {
+			const db = await createInitializedQuestlogDb();
+			addHook(db, { url: `http://127.0.0.1:${port}/${code}`, secret: 'secret', now: 1 });
+			createQuest(db, { title: 'due', objective: 'due', dueAt: 2, now: 1 });
+			await tickQuestlog(db, {
+				now: 3,
+				fetch: async (url, init) => {
+					const response = await fetch(url, init);
+					await response.text();
+					return response;
+				},
+			});
+			const [delivery] = listDeliveries(db, { includeDelivered: true });
+			assert.deepEqual(
+				[delivery?.status, delivery?.httpStatus, delivery?.errorClass],
+				[status, code, 'NetworkError'],
+			);
+			db.close();
+		}
+	} finally {
+		server.closeAllConnections();
+		await new Promise<void>((resolve) => server.close(() => resolve()));
 	}
 });

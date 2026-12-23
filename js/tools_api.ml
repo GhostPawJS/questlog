@@ -15,22 +15,30 @@ let handler (run : Tool.run) : handler =
   | Now run -> fun db input -> Tool.to_json (run db input)
   | Later run -> fun db input -> of_promise (Later.map Tool.to_json (run db input))
 
-(** The bare handler: it reads calendar times but does not compare the input with the schema. *)
+(** The bare handler: it reads calendar times but does not compare the input with the schema, except
+    that nothing is written for an action or a kind that does not exist. *)
 let unchecked (tool : Tool.tool) : handler =
   let run = handler tool.run in
+  let refuse input message =
+    Tool.to_json
+      (Tool.complain message
+         ~summary:
+           ("Could not complete "
+           ^ Text.replace_all tool.name "_" "-"
+           ^ " action `"
+           ^ Json.display (field input "action")
+           ^ "`."))
+  in
+  let run db input =
+    match if tool.read_only then [] else Json_schema.validate_choices tool.schema input with
+    | [] -> run db input
+    | problems -> refuse input (Text.concat "; " problems)
+  in
   if not tool.calendar then run
   else fun db input ->
     match Moment.normalize input ~now:(Clock.now ()) with
     | input -> run db input
-    | exception error ->
-        Tool.to_json
-          (Tool.complain (Fault.message error)
-             ~summary:
-               ("Could not complete "
-               ^ Text.replace_all tool.name "_" "-"
-               ^ " action `"
-               ^ Json.display (field input "action")
-               ^ "`."))
+    | exception error -> refuse input (Fault.message error)
 
 let definition (tool : Tool.tool) =
   Json.record
