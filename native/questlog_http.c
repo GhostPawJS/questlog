@@ -83,11 +83,20 @@ static mlsize_t next_done(CURLM *multi, exchange *exchanges, mlsize_t count) {
   }
 }
 
+/* Answers 0 if [arrived] raised. What it returned then is no value that a root may hold. */
+static int tell(value arrived, mlsize_t index, long status, value *failure) {
+  value answer = caml_callback2_exn(arrived, Val_long(index), Val_long(status));
+  if (!Is_exception_result(answer)) return 1;
+  *failure = Extract_exception(answer);
+  return 0;
+}
+
 /* requests: an array of (url, headers, body). Calls [arrived] with the index and the status of
    each as soon as it is over. */
 value questlog_post_all(value requests, value milliseconds, value arrived) {
   CAMLparam2(requests, arrived);
-  CAMLlocal1(result);
+  CAMLlocal1(failure);
+  int failed = 0;
   mlsize_t count = Wosize_val(requests);
   long timeout = Long_val(milliseconds);
   exchange *exchanges = calloc(count + 1, sizeof *exchanges);
@@ -117,18 +126,17 @@ value questlog_post_all(value requests, value milliseconds, value arrived) {
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ignore);
     curl_multi_add_handle(multi, curl);
   }
-  result = Val_unit;
-  for (mlsize_t done = 0; done < count && !Is_exception_result(result);) {
+  for (mlsize_t done = 0; done < count && !failed;) {
     caml_enter_blocking_section_no_pending();
     done = next_done(multi, exchanges, count);
     caml_leave_blocking_section();
     if (done == count) break;
     exchanges[done].is_told = 1;
-    result = caml_callback2_exn(arrived, Val_long(done), Val_long(exchanges[done].status));
+    failed = !tell(arrived, done, exchanges[done].status, &failure);
   }
-  for (mlsize_t i = 0; i < count && !Is_exception_result(result); i++)
+  for (mlsize_t i = 0; i < count && !failed; i++)
     if (!exchanges[i].is_told)
-      result = caml_callback2_exn(arrived, Val_long(i), Val_long(exchanges[i].status));
+      failed = !tell(arrived, i, exchanges[i].status, &failure);
   caml_enter_blocking_section_no_pending();
   for (mlsize_t i = 0; i < count; i++) {
     if (exchanges[i].curl == NULL) continue;
@@ -139,6 +147,6 @@ value questlog_post_all(value requests, value milliseconds, value arrived) {
   curl_multi_cleanup(multi);
   caml_leave_blocking_section();
   free(exchanges);
-  if (Is_exception_result(result)) caml_raise(Extract_exception(result));
+  if (failed) caml_raise(failure);
   CAMLreturn(Val_unit);
 }

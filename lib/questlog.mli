@@ -551,7 +551,9 @@ module Hook : sig
   }
 
   val tick : db -> ?dry_run:bool -> ?claim:string -> ?within:string -> unit -> report
-  (** One round: finds what happened, and sends it to the targets, waiting for their answers. *)
+  (** One round: finds what happened, and sends it to the targets, waiting for their answers. As
+      with any program that uses TLS, ignore [Sys.sigpipe], or a receiver that hangs up may end
+      yours. *)
 
   val test : db -> int -> string * bool
   (** Sends a test event; answers the id of the delivery and whether it arrived. *)
