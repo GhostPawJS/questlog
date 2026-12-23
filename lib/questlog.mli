@@ -16,7 +16,8 @@
     The same engine is behind the [ghostpaw-questlog] command line and npm package, and all of them
     may use a database at the same time. Times are milliseconds since 1970; [now] defaults to the
     clock. Every function may raise the exceptions below. An exception from a signal handler, such
-    as a timeout, undoes the write it interrupts and leaves the connection as usable as before. *)
+    as a timeout, undoes the write it interrupts, unless that was done but for the return, and
+    leaves the connection as usable as before. *)
 
 (** {1 Databases} *)
 

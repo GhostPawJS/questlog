@@ -194,3 +194,28 @@ test('headers named by numbers are kept in the order of JavaScript', async (t) =
 	const saved = db.prepare('SELECT headers FROM hook_targets').get()?.headers;
 	assert.equal(saved, '{"3":"b","20":"a","zeta":"1","007":"c"}');
 });
+
+test('numbers beyond 32 bits are neither cut nor added up wrongly', async (t) => {
+	const { run } = cliFixture(t);
+	for (const title of ['Tea', 'Milk', 'Oats']) await run(['add', title]);
+	for (const args of [
+		['done', '4294967297', '--outcome', 'x'],
+		['start', '4294967298'],
+		['drop', '8589934594', '--reason', 'x'],
+	]) {
+		const { code, out, err } = await run(args);
+		assert.equal(code, 3, out + err);
+		assert.match(out + err, new RegExp(`${args[1]} was not found`));
+	}
+	const list = async (...args: string[]) =>
+		JSON.parse((await run(['list', '--json', ...args])).out).data;
+	for (const limit of [2147483647, 2147483648, 4294967295, Number.MAX_SAFE_INTEGER]) {
+		const all = await list('--limit', String(limit));
+		assert.deepEqual([all.items.length, all.limit, all.hasMore], [3, limit, false]);
+		const rest = await list('--limit', String(limit), '--offset', '1');
+		assert.deepEqual([rest.items.length, rest.offset, rest.hasMore], [2, 1, false]);
+		assert.ok(all.items.every(({ state }: { state: string }) => state === 'open'));
+	}
+	assert.equal((await list('--limit', '1', '--offset', '1')).hasMore, true);
+	assert.equal((await list('--offset', String(2 ** 40))).items.length, 0);
+});

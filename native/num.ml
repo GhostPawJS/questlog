@@ -5,7 +5,6 @@ external print : (float[@unboxed]) -> string = "questlog_no_bytecode" "questlog_
 let nan = Float.nan
 let min (a : float) (b : float) = if a <> a || a < b then a else b
 let max (a : float) (b : float) = if a <> a || a > b then a else b
-
 let is_finite value = value -. value = 0.
 let is_integer value = is_finite value && Float.trunc value = value
 let trunc = Float.trunc
@@ -13,7 +12,12 @@ let trunc = Float.trunc
 (** A whole number that has no neighbour with the same representation. *)
 let is_safe value = is_integer value && Float.abs value <= 9007199254740991.
 
-let round value = let low = floor value in if value -. low >= 0.5 then low +. 1. else low
+(** For whole numbers that {!is_safe} lets through. *)
+let to_int = int_of_float
+
+let round value =
+  let low = floor value in
+  if value -. low >= 0.5 then low +. 1. else low
 
 (** Shortest decimal that reads back as the same number. *)
 let to_string value =
@@ -57,7 +61,9 @@ let is_decimal text =
      || (text.[mantissa] = 'e' || text.[mantissa] = 'E')
         &&
         let sign = mantissa + 1 in
-        let first = if sign < size && (text.[sign] = '-' || text.[sign] = '+') then sign + 1 else sign in
+        let first =
+          if sign < size && (text.[sign] = '-' || text.[sign] = '+') then sign + 1 else sign
+        in
         first < size && digits first = size)
 
 let radix text base =
@@ -72,7 +78,8 @@ let radix text base =
         | 'A' .. 'F' as c -> Char.code c - 55
         | _ -> 99
       in
-      if digit >= base then nan else read (at + 1) ((value *. float_of_int base) +. float_of_int digit)
+      if digit >= base then nan
+      else read (at + 1) ((value *. float_of_int base) +. float_of_int digit)
   in
   if size = 2 then nan else read 2 0.
 

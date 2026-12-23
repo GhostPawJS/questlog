@@ -34,9 +34,10 @@ value questlog_print(double x) {
 
   char *scan = digits, mantissa[20];
   int count = 0;
+  /* The program around this library may have a locale with another decimal point. */
   if (*scan == '-') *out++ = *scan++;
   for (; *scan != 'e'; scan++)
-    if (*scan != '.') mantissa[count++] = *scan;
+    if (*scan >= '0' && *scan <= '9') mantissa[count++] = *scan;
   int point = atoi(scan + 1) + 1;
   while (count > 1 && mantissa[count - 1] == '0') count--;
 

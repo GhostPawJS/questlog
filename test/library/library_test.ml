@@ -499,3 +499,37 @@ let%test_unit "nothing takes a caller's timeout for an answer [budget 10s: thous
   Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
   Sys.rmdir folder;
   check ("swallowed by " ^ String.concat ", " swallowed) (swallowed = [])
+
+let%test_unit "a timeout undoes a write that waits for a lock [budget 3s: a held lock]" =
+  let folder = Filename.temp_dir "questlog-library" "" in
+  let path = Filename.concat folder "work.db" in
+  with_open path (fun db ->
+      let kept = quest db "Tea" and other = quest db "Milk" in
+      let before = Sys.signal Sys.sigalrm (Signal_handle (fun _ -> raise Timeout)) in
+      Fun.protect
+        ~finally:(fun () -> Sys.set_signal Sys.sigalrm before)
+        (fun () ->
+          with_open path (fun holder ->
+              let start = Unix.gettimeofday () in
+              List.iter
+                (fun write ->
+                  transaction holder (fun () ->
+                      ignore (Quest.log_effort holder kept.id 1.);
+                      ignore
+                        (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = 0.03 }
+                          : Unix.interval_timer_status);
+                      fails (fun error -> error = Timeout) write))
+                [
+                  (fun () -> ignore (Quest.log_effort db kept.id 5.));
+                  (fun () -> ignore (Rumor.capture db "Milk is out"));
+                  (fun () -> add_unlock db ~from_quest:kept.id ~to_quest:other.id ());
+                  (fun () ->
+                    ignore (call_tool db ~name:"capture_rumor" {|{"title":"Milk is out"}|}));
+                ];
+              check "it does not wait for the lock" (Unix.gettimeofday () -. start < 2.)));
+      check "nothing was written"
+        (Rumor.list db = []
+        && blockers db other.id = []
+        && (Quest.get db kept.id).quest.effort_seconds = 4.));
+  Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
+  Sys.rmdir folder

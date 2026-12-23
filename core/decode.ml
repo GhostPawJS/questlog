@@ -13,7 +13,7 @@ let to_number name value =
 
 let to_id name value =
   let number = to_number name value in
-  if Num.is_safe number then int_of_float number
+  if Num.is_safe number then Num.to_int number
   else Fault.other (name ^ ": expected an integer; received " ^ Json.print value)
 
 let to_text name value =

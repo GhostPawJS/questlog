@@ -232,13 +232,14 @@ let page values result =
   | Some name ->
       let items = Json.items (Json.get data name) in
       let total = List.length items in
-      let number name default =
-        if has values name then Json.to_int (value values name) else default
-      in
+      let given name default = if has values name then value values name else Json.int default in
+      (* Whatever is beyond the end does not matter, and sums of it would not fit. *)
+      let within number = min total (Json.to_int number) in
       if is_on values "count" then Json.record [ ("total", Json.int total) ]
       else
-        let offset = number "offset" 0 and limit = number "limit" total in
-        let chosen = Slice.take limit (List.filteri (fun index _ -> index >= offset) items) in
+        let offset = given "offset" 0 and limit = given "limit" total in
+        let first = within offset and size = within limit in
+        let chosen = Slice.take size (List.filteri (fun index _ -> index >= first) items) in
         let data =
           List.fold_left
             (fun fields (name, value) -> Json.assign fields name value)
@@ -246,9 +247,9 @@ let page values result =
             [
               (name, Json.list Fun.id chosen);
               ("total", Json.int total);
-              ("offset", Json.int offset);
-              ("limit", Json.int limit);
-              ("hasMore", Json.boolean (offset + limit < total));
+              ("offset", offset);
+              ("limit", limit);
+              ("hasMore", Json.boolean (first + size < total));
             ]
         in
         Json.record (Json.assign (Json.fields result) "data" (Json.record data))

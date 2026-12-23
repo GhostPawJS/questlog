@@ -24,6 +24,10 @@ let with_snapshot path run =
 
 let transaction = Db.transaction
 
+(* A statement of its own would be there for good before an exception of a signal handler gets its
+   turn. It would also wait for a lock without looking up. *)
+let whole = Db.atomically
+
 (* {1 Marks} *)
 
 type marker = Marker.t = Available | Repeatable | Future | Incomplete | Complete
@@ -66,16 +70,18 @@ module Questline = struct
     }
 
   let create db ?now ?description ?starts_at ?due_at title =
-    Questline.create db (draft ?description ?starts_at ?due_at title) ~now:(given now)
+    whole db (fun () ->
+        Questline.create db (draft ?description ?starts_at ?due_at title) ~now:(given now))
 
   let update db ?now ?title ?description ?starts_at ?due_at ?archived_at id =
     Questline.update db id { title; description; starts_at; due_at; archived_at } ~now:(given now)
 
   let archive db ?now id =
-    let now = given now in
-    Questline.archive db id ~at:now ~now
+    whole db (fun () ->
+        let now = given now in
+        Questline.archive db id ~at:now ~now)
 
-  let delete db ?now id = Questline.delete db id ~now:(given now)
+  let delete db ?now id = whole db (fun () -> Questline.delete db id ~now:(given now))
   let get db ?now id = Questline.detail db id ~now:(given now)
   let list db ?now () = Questline.list db ~now:(given now)
 end
@@ -169,40 +175,46 @@ module Quest = struct
          ~objective title)
       ~now:(given now)
 
-  let start db ?now id = Quest.start db id ~now:(given now)
-  let finish db ?now id ~outcome = Quest.finish db id outcome ~now:(given now)
-  let abandon db ?now id ~outcome = Quest.abandon db id outcome ~now:(given now)
+  let start db ?now id = whole db (fun () -> Quest.start db id ~now:(given now))
+  let finish db ?now id ~outcome = whole db (fun () -> Quest.finish db id outcome ~now:(given now))
+
+  let abandon db ?now id ~outcome =
+    whole db (fun () -> Quest.abandon db id outcome ~now:(given now))
 
   let abandon_for db ?now id ~outcome followups =
     Work.abandon_for db id outcome
       (List.map (fun (quest, unlocks_parent) -> { Work.quest; unlocks_parent }) followups)
       ~now:(given now)
 
-  let log_effort db ?now id seconds = Quest.log_effort db id seconds ~now:(given now)
-  let revise db ?now id objective = Quest.revise db id objective ~now:(given now)
+  let log_effort db ?now id seconds =
+    whole db (fun () -> Quest.log_effort db id seconds ~now:(given now))
+
+  let revise db ?now id objective =
+    whole db (fun () -> Quest.revise db id objective ~now:(given now))
 
   let plan db ?now ?due_at ?not_before_at ?scheduled_start_at ?scheduled_end_at ?all_day
       ?estimate_seconds id =
-    Quest.plan db id
-      {
-        new_due_at = due_at;
-        new_not_before_at = not_before_at;
-        new_start_at = scheduled_start_at;
-        new_end_at = scheduled_end_at;
-        new_all_day = all_day;
-        new_estimate_seconds = estimate_seconds;
-      }
-      ~now:(given now)
+    whole db (fun () ->
+        Quest.plan db id
+          {
+            new_due_at = due_at;
+            new_not_before_at = not_before_at;
+            new_start_at = scheduled_start_at;
+            new_end_at = scheduled_end_at;
+            new_all_day = all_day;
+            new_estimate_seconds = estimate_seconds;
+          }
+          ~now:(given now))
 
-  let join db ?now id questline = Quest.join db id questline ~now:(given now)
-  let delete db ?now id = Quest.delete db id ~now:(given now)
+  let join db ?now id questline = whole db (fun () -> Quest.join db id questline ~now:(given now))
+  let delete db ?now id = whole db (fun () -> Quest.delete db id ~now:(given now))
   let tag db ?now id names = Tag.add db id names ~now:(given now)
   let untag db ?now id names = Tag.remove db id names ~now:(given now)
   let set_tags db ?now id names = Tag.set db Quest id names ~now:(given now)
-  let add_reward db ?now id reward = Reward.add db id reward ~now:(given now)
+  let add_reward db ?now id reward = whole db (fun () -> Reward.add db id reward ~now:(given now))
   let update_reward db ?now id reward = Reward.update db id reward ~now:(given now)
-  let claim_reward db ?now id = Reward.claim db id ~now:(given now)
-  let remove_reward db ?now id = Reward.remove db id ~now:(given now)
+  let claim_reward db ?now id = whole db (fun () -> Reward.claim db id ~now:(given now))
+  let remove_reward db ?now id = whole db (fun () -> Reward.remove db id ~now:(given now))
 
   type view = Detail.view =
     | All
@@ -231,10 +243,10 @@ end
 (* {1 Prerequisites} *)
 
 let add_unlock db ?now ~from_quest ~to_quest () =
-  Unlock.add db ~from_quest ~to_quest ~now:(given now)
+  whole db (fun () -> Unlock.add db ~from_quest ~to_quest ~now:(given now))
 
 let remove_unlock db ?now ~from_quest ~to_quest () =
-  Unlock.remove db ~from_quest ~to_quest ~now:(given now)
+  whole db (fun () -> Unlock.remove db ~from_quest ~to_quest ~now:(given now))
 
 let set_unlocks db ?now ~to_quest quests = Unlock.replace db ~to_quest quests ~now:(given now)
 let blockers = Unlock.blockers
@@ -253,11 +265,15 @@ module Rumor = struct
     deleted_at : float option;
   }
 
-  let capture db ?now ?details title = Rumor.capture db title details ~now:(given now)
-  let update db ?now ?title ?details id = Rumor.revise db id title details ~now:(given now)
-  let dismiss db ?now id = Rumor.dismiss db id ~now:(given now)
-  let reopen db ?now id = Rumor.reopen db id ~now:(given now)
-  let delete db ?now id = Rumor.delete db id ~now:(given now)
+  let capture db ?now ?details title =
+    whole db (fun () -> Rumor.capture db title details ~now:(given now))
+
+  let update db ?now ?title ?details id =
+    whole db (fun () -> Rumor.revise db id title details ~now:(given now))
+
+  let dismiss db ?now id = whole db (fun () -> Rumor.dismiss db id ~now:(given now))
+  let reopen db ?now id = whole db (fun () -> Rumor.reopen db id ~now:(given now))
+  let delete db ?now id = whole db (fun () -> Rumor.delete db id ~now:(given now))
 
   type settlement = Rumor.settlement = {
     rumor : t;
@@ -345,10 +361,11 @@ module Repeatable = struct
   let set_rewards db ?now id rewards = Reward.set_templates db id rewards ~now:(given now)
 
   let archive db ?now id =
-    let now = given now in
-    Repeatable.archive db id ~at:now ~now
+    whole db (fun () ->
+        let now = given now in
+        Repeatable.archive db id ~at:now ~now)
 
-  let delete db ?now id = Repeatable.delete db id ~now:(given now)
+  let delete db ?now id = whole db (fun () -> Repeatable.delete db id ~now:(given now))
   let get = Repeatable.get
   let list = Repeatable.active
   let due db ?now () = Repeatable.due db ~now:(given now)
@@ -388,7 +405,8 @@ let due db ?now ?within ?(tags = []) ?limit ?claim () =
     { within; tag_names = tags; limit = Option.map float_of_int limit; claim; release = None }
     ~now:(given now)
 
-let release_due db ~consumer occasion = Due.release db consumer (Due.key occasion)
+let release_due db ~consumer occasion =
+  whole db (fun () -> Due.release db consumer (Due.key occasion))
 
 (* {1 Webhooks} *)
 
@@ -447,7 +465,9 @@ module Hook = struct
   }
 
   let deliveries db ?(all = false) () = List.map fst (Delivery.list db ~all ~quest_id:None)
-  let label db ?name () = Hook.label db name
+
+  let label db ?name () =
+    if Option.is_none name then Hook.label db None else whole db (fun () -> Hook.label db name)
 
   type report = { events : string list; sent : int; queued : int; retrying : int; failed : int }
 
@@ -475,12 +495,20 @@ let tools =
     Tools.all
 
 let call_tool db ~name input =
-  if Option.is_none (Tools.find name) then raise (Error ("Unknown tool: " ^ name));
+  let tool =
+    match Tools.find name with Some tool -> tool | None -> raise (Error ("Unknown tool: " ^ name))
+  in
   let input =
     match Json.parse input with
     | input -> input
     | exception error when Fault.is_own error -> raise (Error (Fault.message error))
   in
-  match Session.call_on db name input with
+  let call () = Session.call_on db name input in
+  match
+    match tool.run with
+    | Now _ when not tool.read_only -> whole db call
+    (* No transaction lasts while others answer. *)
+    | _ -> call ()
+  with
   | answer, false -> Ok (Json.print answer)
   | answer, true -> Error (Json.print answer)

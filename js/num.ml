@@ -11,6 +11,9 @@ external of_text : string -> float = "Number"
 external fixed : float -> int -> string = "toFixed" [@@mel.send]
 external is_safe : float -> bool = "isSafeInteger" [@@mel.scope "Number"]
 
+external to_int : float -> int = "%identity"
+(** A whole number as it is; [int_of_float] would keep 32 bits of it. *)
+
 external show : int -> string = "String"
 
 (** The sum of two whole numbers beyond the 32 bits of [+]. *)
