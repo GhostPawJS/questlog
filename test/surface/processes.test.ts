@@ -155,3 +155,42 @@ test('a database that stays locked is an error of the command', async (t) => {
 	const { code, out, err } = await run(['add', 'Milk', '--json']);
 	assert.deepEqual({ code, out, err }, { code: 1, out: '', err: 'Error: database is locked\n' });
 });
+
+test('a weekly repetition since 1900 is followed to its end', async (t) => {
+	const { run } = cliFixture(t);
+	const repeatableQuest = {
+		title: 'Wind the clock',
+		objective: 'All the way',
+		rrule: 'FREQ=WEEKLY;BYDAY=MO',
+		anchorAt: Date.UTC(1900, 0, 1),
+	};
+	const input = JSON.stringify({ action: 'create', repeatableQuest });
+	assert.equal((await run(['call', 'manage_repeatable', input])).code, 0);
+	const { code, out, err } = await run(['tick', '--dry-run']);
+	assert.equal(code, 0, err);
+	assert.match(out, /^6\d{3} events found/);
+});
+
+test('times in Greenwich are labelled as the platform does', async (t) => {
+	const { run } = cliFixture(t);
+	await run(['hook', 'add', 'http://127.0.0.1:9/x']);
+	for (const [zone, label] of [
+		['GMT', 'GMT'],
+		['Etc/GMT', 'GMT'],
+		['Greenwich', 'GMT'],
+		['UTC', 'UTC'],
+	]) {
+		const { out } = await run(['hook', 'list'], { env: { TZ: zone } });
+		assert.match(out, new RegExp(`:\\d\\d ${label}\\b`), zone);
+	}
+});
+
+test('headers named by numbers are kept in the order of JavaScript', async (t) => {
+	const { run, path } = cliFixture(t);
+	const headers = ['zeta: 1', '20: a', '3: b', '007: c'].flatMap((line) => ['--header', line]);
+	assert.equal((await run(['hook', 'add', 'http://127.0.0.1:9/x', ...headers])).code, 0);
+	const db = new DatabaseSync(path, { readOnly: true });
+	t.after(() => db.close());
+	const saved = db.prepare('SELECT headers FROM hook_targets').get()?.headers;
+	assert.equal(saved, '{"3":"b","20":"a","zeta":"1","007":"c"}');
+});

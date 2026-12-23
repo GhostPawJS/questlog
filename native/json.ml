@@ -56,11 +56,26 @@ let get value name =
 
 let has value name = match value with Record fields -> List.mem_assoc name fields | _ -> false
 
+(** The number that a key stands for, if it is what JavaScript calls an array index. *)
+let index key =
+  let size = String.length key in
+  if size = 0 || size > 10 || (size > 1 && key.[0] = '0') || not (Text.is_digits key) then None
+  else match int_of_string key with n when n < 4294967295 -> Some n | _ -> None
+
+(** Objects list such keys first, in ascending order. *)
+let in_order fields =
+  if List.exists (fun (key, _) -> index key <> None) fields then
+    let numbered, named = List.partition (fun (key, _) -> index key <> None) fields in
+    List.stable_sort (fun (a, _) (b, _) -> compare (index a) (index b)) numbered @ named
+  else fields
+
 (** Sets a field like an object spread does: an existing key keeps its place. *)
 let assign fields name value =
   if List.mem_assoc name fields then
     List.map (fun (key, old) -> (key, if key = name then value else old)) fields
-  else fields @ [ (name, value) ]
+  else
+    let fields = fields @ [ (name, value) ] in
+    if index name = None then fields else in_order fields
 
 (* {1 Printing} *)
 
@@ -215,16 +230,11 @@ let located text at message =
        () (String.sub text 0 at));
   Printf.sprintf "%s in JSON at position %d (line %d column %d)" message !position !line !column
 
-(* Objects list integer keys first in ascending order; a repeated key keeps its first place. *)
+(* A repeated key keeps its first place. *)
 let normalize_fields reversed =
   let rec has_duplicate = function
     | [] -> false
     | (key, _) :: rest -> List.mem_assoc key rest || has_duplicate rest
-  in
-  let index key =
-    let size = String.length key in
-    if size = 0 || size > 10 || (size > 1 && key.[0] = '0') || not (Text.is_digits key) then None
-    else match int_of_string key with n when n < 4294967295 -> Some n | _ -> None
   in
   let fields = List.rev reversed in
   let fields =
@@ -237,10 +247,7 @@ let normalize_fields reversed =
       List.fold_left (fun fields (key, value) -> assign fields key value) [] fields
     else fields
   in
-  if List.exists (fun (key, _) -> index key <> None) fields then
-    let numbered, named = List.partition (fun (key, _) -> index key <> None) fields in
-    List.stable_sort (fun (a, _) (b, _) -> compare (index a) (index b)) numbered @ named
-  else fields
+  in_order fields
 
 let parse text =
   let size = String.length text in

@@ -1,9 +1,13 @@
 // One library call, with its answer in a form that every run and every build shares.
 import { createHmac } from 'node:crypto';
+import { timeless } from './database.mjs';
 
-/** Without what is drawn at random: ids, claims, secrets and the jitter below one second. */
-export const steady = (value) =>
-	JSON.stringify(value, (key, item) => {
+/**
+ * Without what is drawn at random: ids, claims, secrets and the jitter below one second; nor the
+ * number of the release.
+ */
+export const steady = (value) => {
+	const text = JSON.stringify(value, (key, item) => {
 		if (key === 'next_attempt_at' || key === 'nextAttemptAt') return Math.floor(item / 1000);
 		// Events of the same moment are in the order of their ids, some of which are random.
 		const events = key === 'events' && typeof item === 'string' ? JSON.parse(item) : item;
@@ -11,9 +15,14 @@ export const steady = (value) =>
 		const text = (event) =>
 			event.occurredAt + JSON.stringify({ ...event, id: event.id.replace(/_[0-9a-f]{32}$/, '') });
 		return events.toSorted((a, b) => (text(a) < text(b) ? -1 : 1));
-	})
-		?.replaceAll(/\b(d|e_claim|e_test)_[0-9a-f]{32}/g, '$1')
-		.replaceAll(/"[0-9a-f]{32}([0-9a-f]{32})?"/g, '"hex"');
+	});
+	return (
+		text &&
+		timeless(text)
+			.replaceAll(/\b(d|e_claim|e_test)_[0-9a-f]{32}/g, '$1')
+			.replaceAll(/"[0-9a-f]{32}([0-9a-f]{32})?"/g, '"hex"')
+	);
+};
 
 /**
  * Calls `library[space][name]`. Webhooks go to a stand-in that checks the signature and answers with

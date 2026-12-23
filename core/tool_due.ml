@@ -23,7 +23,7 @@ let run db input =
         (Success (Encode.due answer))
         (if is_release then "Claim released."
          else Num.show (List.length answer.items) ^ " due items.")
-  | exception error -> Tool.refuse (Fault.message error) "Check due inputs."
+  | exception error when Fault.is_own error -> Tool.refuse (Fault.message error) "Check due inputs."
 
 let tool : Tool.tool =
   {

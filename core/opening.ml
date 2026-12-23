@@ -121,7 +121,7 @@ let read path run =
               run db)
         with
         | value -> Ok value
-        | exception error -> Error error
+        | exception error when Fault.is_own error -> Error error
       in
       if has_sidecar path || Host.fingerprint path <> before then
         if left > 0 then None

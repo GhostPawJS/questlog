@@ -24,6 +24,9 @@ let message_of : Js.Exn.t -> string =
 
 let message = function Js.Exn.Error error -> message_of error | error -> display error
 
+(** Natively, there are errors that only pass through. *)
+let is_own _ = true
+
 (** Whether a transaction could not begin because the caller has one open already. *)
 let is_nested error = Text.contains (message error) "within a transaction"
 

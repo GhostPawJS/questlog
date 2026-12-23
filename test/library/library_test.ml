@@ -419,3 +419,83 @@ let%test_unit "a signal handler may raise while answers come in [budget 5s: many
                 ignore (Rumor.capture db "Milk is out"))
           done));
   check "often enough" (!interrupted > 20)
+
+let%test_unit "nothing takes a caller's timeout for an answer [budget 10s: thousands of timeouts]" =
+  let folder = Filename.temp_dir "questlog-library" "" in
+  let path = Filename.concat folder "work.db" in
+  let db = open_ path in
+  for n = 1 to 100 do
+    ignore
+      (Quest.create db ~due_at:(Unix.time () *. 1000.) ~objective:"Hot" (Printf.sprintf "Tea %d" n))
+  done;
+  (* Alone, so that it is read as a file that nobody writes. *)
+  close db;
+  let reads db =
+    let tool name input () = ignore (call_tool db ~name input) in
+    [
+      ("search", fun () -> ignore (search db "tea"));
+      ("list", fun () -> ignore (Quest.list db All));
+      ("search_questlog", tool "search_questlog" {|{"query":"tea"}|});
+      ("review_questlog", tool "review_questlog" {|{"view":"quests.available"}|});
+      ("due", tool "due" {|{"within":"2d"}|});
+      ( "shape_work",
+        tool "shape_work"
+          {|{"action":"create_quest","quest":{"title":"Milk","objective":"Buy","dueAt":"tomorrow"}}|}
+      );
+    ]
+  in
+  let snapshot () = with_snapshot path (fun db -> ignore (Quest.list db All)) in
+  let is_armed = ref false and was_raised = ref false in
+  let raise_once _ =
+    if !is_armed then (
+      is_armed := false;
+      was_raised := true;
+      raise Timeout)
+  in
+  let timer after =
+    ignore
+      (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }
+        : Unix.interval_timer_status)
+  in
+  let before = Sys.signal Sys.sigalrm (Signal_handle raise_once) in
+  let probe (name, call) =
+    let start = Unix.gettimeofday () in
+    for _ = 1 to 5 do
+      call ()
+    done;
+    let usual = (Unix.gettimeofday () -. start) /. 5. in
+    let swallowed = ref 0 and interrupted = ref 0 and latest = Unix.gettimeofday () +. 1. in
+    while !interrupted < 150 && Unix.gettimeofday () < latest do
+      was_raised := false;
+      (try
+         is_armed := true;
+         timer (0.00001 +. Random.float usual);
+         call ();
+         is_armed := false;
+         if !was_raised then incr swallowed
+       with Timeout -> incr interrupted);
+      is_armed := false;
+      timer 0.
+    done;
+    check (name ^ " is interrupted often enough") (!interrupted + !swallowed > 5);
+    if !swallowed > 0 then Some (Printf.sprintf "%s: %d" name !swallowed) else None
+  in
+  let swallowed =
+    Fun.protect
+      ~finally:(fun () ->
+        timer 0.;
+        Sys.set_signal Sys.sigalrm before)
+      (fun () ->
+        let first = probe ("with_snapshot", snapshot) in
+        with_db (fun db ->
+            for n = 1 to 100 do
+              ignore
+                (Quest.create db
+                   ~due_at:(Unix.time () *. 1000.)
+                   ~objective:"Hot" (Printf.sprintf "Tea %d" n))
+            done;
+            List.filter_map Fun.id (first :: List.map probe (reads db))))
+  in
+  Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
+  Sys.rmdir folder;
+  check ("swallowed by " ^ String.concat ", " swallowed) (swallowed = [])

@@ -54,8 +54,7 @@ let parse text =
     Option.map
       (fun value ->
         let time = Clock.parse value in
-        if Num.is_finite time then time
-        else Fault.other "RRULE UNTIL must be parseable as a date.")
+        if Num.is_finite time then time else Fault.other "RRULE UNTIL must be parseable as a date.")
       (part "UNTIL")
   in
   let days =
@@ -103,22 +102,25 @@ let weekdays rule ~start ~until visit =
   let first = Calendar.day_of start in
   let sunday = float_of_int (first - Calendar.weekday first) *. Calendar.day_ms in
   let clock = Calendar.clock_of start in
-  let rec weeks index number =
-    let week = sunday +. (index *. week_ms) +. clock in
-    if week <= until then
-      if Float.rem index rule.interval = 0. then days (index +. 1.) week number rule.days
-      else weeks (index +. 1.) number
-  and days index week number = function
-    | [] -> weeks (index +. if Num.is_integer rule.interval then rule.interval -. 1. else 0.) number
-    | day :: rest ->
+  let rest = if Num.is_integer rule.interval then rule.interval -. 1. else 0. in
+  (* [index] is that of the next week. One function rather than two: only calls of itself are free
+     in JavaScript. *)
+  let rec go index week number = function
+    | day :: days ->
         let time = week +. (float_of_int day *. Calendar.day_ms) in
-        if time < start then days index week number rest
+        if time < start then go index week number days
         else if time <= until && is_within rule number && visit time then
-          days index week (number +. 1.) rest
+          go index week (number +. 1.) days
+    | [] ->
+        let week = sunday +. (index *. week_ms) +. clock in
+        if week <= until then
+          if Float.rem index rule.interval = 0. then go (index +. 1. +. rest) week number rule.days
+          else go (index +. 1.) week number []
   in
-  weeks 0. 1.
+  go 0. 0. 1. []
 
-let walk rule = if rule.frequency = Weekly && not (List.is_empty rule.days) then weekdays rule else steps rule
+let walk rule =
+  if rule.frequency = Weekly && not (List.is_empty rule.days) then weekdays rule else steps rule
 
 (* {1 In a zone} *)
 
@@ -127,12 +129,17 @@ let walk rule = if rule.frequency = Weekly && not (List.is_empty rule.days) then
 let of_wall zone wall =
   let ahead days = Zones.offset zone (wall +. (days *. Calendar.day_ms)) in
   let usual = ahead 0. in
-  if ahead (-2.) = usual && ahead (-1.) = usual && ahead 1. = usual && ahead 2. = usual
-     && Zones.offset zone (wall -. usual) = usual
+  if
+    ahead (-2.) = usual
+    && ahead (-1.) = usual
+    && ahead 1. = usual
+    && ahead 2. = usual
+    && Zones.offset zone (wall -. usual) = usual
   then wall -. usual
   else
     let candidates =
-      List.sort_uniq Float.compare (List.map (fun days -> wall -. ahead days) [ -2.; -1.; 0.; 1.; 2. ])
+      List.sort_uniq Float.compare
+        (List.map (fun days -> wall -. ahead days) [ -2.; -1.; 0.; 1.; 2. ])
     in
     let shown instant = instant +. Zones.offset zone instant in
     match List.find_opt (fun instant -> shown instant = wall) candidates with
@@ -140,8 +147,8 @@ let of_wall zone wall =
     | None ->
         Option.value (List.find_opt (fun instant -> shown instant > wall) candidates) ~default:wall
 
-(** Calls [visit] with the moments of a rule from [start] to [until] in ascending order, for as long as
-    it answers [true]. With a zone, they keep their time of day there. *)
+(** Calls [visit] with the moments of a rule from [start] to [until] in ascending order, for as long
+    as it answers [true]. With a zone, they keep their time of day there. *)
 let iter rule ~tz ~start ~until visit =
   let until = match rule.until with None -> until | Some last -> Num.min until last in
   if start <= until then

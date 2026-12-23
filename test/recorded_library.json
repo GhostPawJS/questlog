@@ -4312,7 +4312,7 @@
 			1782493682000,
 			["hooks", "testHook", 1, {}],
 			["AbortError", 200, 200, 200, "TypeError", 200],
-			"[{\"id\":\"d\",\"delivered\":false},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/0.15.0\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1782493682\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-06-26T17:08:02.000Z\"},{\"events\":[{\"id\":\"e_test\",\"type\":\"hook.test\",\"occurredAt\":\"2026-06-26T17:08:02.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
+			"[{\"id\":\"d\",\"delivered\":false},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/<version>\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1782493682\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-06-26T17:08:02.000Z\"},{\"events\":[{\"id\":\"e_test\",\"type\":\"hook.test\",\"occurredAt\":\"2026-06-26T17:08:02.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
 		],
 		[
 			1782497289000,
@@ -4333,7 +4333,7 @@
 			1782500896000,
 			["hooks", "tickQuestlog", {}],
 			[200, 200, 200, 200, "AbortError", 200],
-			"[{\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}],\"batches\":[{\"targetId\":1,\"events\":[{\"id\":\"e_test\",\"type\":\"hook.test\",\"occurredAt\":\"2026-06-26T17:08:02.000Z\"}]}],\"sent\":1,\"queued\":1,\"retrying\":0,\"failed\":0},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/0.15.0\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1782500896\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-06-26T19:08:16.000Z\"},{\"events\":[{\"id\":\"e_test\",\"type\":\"hook.test\",\"occurredAt\":\"2026-06-26T17:08:02.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
+			"[{\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}],\"batches\":[{\"targetId\":1,\"events\":[{\"id\":\"e_test\",\"type\":\"hook.test\",\"occurredAt\":\"2026-06-26T17:08:02.000Z\"}]}],\"sent\":1,\"queued\":1,\"retrying\":0,\"failed\":0},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/<version>\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1782500896\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-06-26T19:08:16.000Z\"},{\"events\":[{\"id\":\"e_test\",\"type\":\"hook.test\",\"occurredAt\":\"2026-06-26T17:08:02.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
 		],
 		[
 			1782590897000,
@@ -4384,7 +4384,7 @@
 			1782770920000,
 			["hooks", "tickQuestlog", { "now": 1782770925000 }],
 			["TimeoutError", 200, 204, "TypeError", 404, 200],
-			"[{\"events\":[],\"batches\":[{\"targetId\":1,\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]}],\"sent\":0,\"queued\":0,\"retrying\":1,\"failed\":0},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/0.15.0\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1782770925\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-06-29T22:08:45.000Z\"},{\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
+			"[{\"events\":[],\"batches\":[{\"targetId\":1,\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]}],\"sent\":0,\"queued\":0,\"retrying\":1,\"failed\":0},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/<version>\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1782770925\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-06-29T22:08:45.000Z\"},{\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
 		],
 		[
 			1782860921000,
@@ -4453,7 +4453,7 @@
 			1783134714000,
 			["hooks", "tickQuestlog", { "timeoutMs": 1 }],
 			[200, 500, 200, 204, 500, 200],
-			"[{\"events\":[],\"batches\":[{\"targetId\":1,\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]}],\"sent\":1,\"queued\":0,\"retrying\":0,\"failed\":0},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/0.15.0\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1783134714\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-07-04T03:11:54.000Z\"},{\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
+			"[{\"events\":[],\"batches\":[{\"targetId\":1,\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]}],\"sent\":1,\"queued\":0,\"retrying\":0,\"failed\":0},[[\"https://e.example/%C3%A4%20b\",{\"user-agent\":\"questlog/<version>\",\"content-type\":\"application/json\",\"x-questlog-delivery\":\"d\",\"x-questlog-timestamp\":\"1783134714\",\"x-questlog-signature\":true},{\"type\":\"questlog.events\",\"db\":\"questlog\",\"deliveryId\":\"d\",\"sentAt\":\"2026-07-04T03:11:54.000Z\"},{\"events\":[{\"id\":\"e_rumor.captured_1__1782490075000\",\"type\":\"rumor.captured\",\"rumorId\":1,\"occurredAt\":\"2026-06-26T16:07:55.000Z\"}]},{\"method\":\"POST\",\"redirect\":\"error\"},true]],false]"
 		],
 		[
 			1783134775000,

@@ -261,7 +261,8 @@ let complain ?entities ?summary message =
 
 (** Runs a tool; whatever goes wrong becomes its answer. *)
 let guard ?entities ~summary run =
-  try run () with error -> complain ?entities ~summary (Fault.message error)
+  try run ()
+  with error when Fault.is_own error -> complain ?entities ~summary (Fault.message error)
 
 (* {1 Definitions} *)
 
@@ -334,7 +335,8 @@ let check tool input =
   | [] when tool.calendar -> (
       match Moment.normalize input ~now:(Clock.now ()) with
       | input -> Ok input
-      | exception error -> Error (refuse_input tool input [ Fault.message error ]))
+      | exception error when Fault.is_own error ->
+          Error (refuse_input tool input [ Fault.message error ]))
   | [] -> Ok input
   | problems -> Error (refuse_input tool input problems)
 

@@ -2,9 +2,13 @@
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+/** Without the number of the release that ran. */
+export const timeless = (text) =>
+	text.replace(/(^|questlog(?:[ /]|\\*",\\*"version\\*":\\*"))\d+\.\d+\.\d+/g, '$1<version>');
+
 /** Ids, secrets and tokens that no two runs share. */
 export const steady = (text) =>
-	text
+	timeless(text)
 		.replace(/\b(e_claim|e_test|d)_[0-9a-f]{32}\b/g, '$1_<random>')
 		.replace(/\b[0-9a-f]{64}\b/g, '<secret>')
 		.replace(/("claim":\s*)"[0-9a-f]{32}"/g, '$1"<token>"');

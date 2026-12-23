@@ -80,7 +80,7 @@
 			{},
 			{
 				"code": 0,
-				"out": "ghostpaw-questlog 0.15.0\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
+				"out": "ghostpaw-questlog <version>\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
 				"err": ""
 			}
 		],
@@ -91,7 +91,7 @@
 			{},
 			{
 				"code": 0,
-				"out": "ghostpaw-questlog 0.15.0\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
+				"out": "ghostpaw-questlog <version>\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
 				"err": ""
 			}
 		],
@@ -102,7 +102,7 @@
 			{},
 			{
 				"code": 0,
-				"out": "ghostpaw-questlog 0.15.0\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
+				"out": "ghostpaw-questlog <version>\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
 				"err": ""
 			}
 		],
@@ -113,7 +113,7 @@
 			{},
 			{
 				"code": 0,
-				"out": "ghostpaw-questlog 0.15.0\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
+				"out": "ghostpaw-questlog <version>\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
 				"err": ""
 			}
 		],
@@ -124,7 +124,7 @@
 			{},
 			{
 				"code": 0,
-				"out": "ghostpaw-questlog 0.15.0\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
+				"out": "ghostpaw-questlog <version>\nLocal task and calendar library\n\nUsage: ghostpaw-questlog [--db path] <command>\nCore flow:\n  add \"<title>\" --due tomorrow --tag work --tag review\n  list\n  start <id>\n  done <id> --outcome text\n  due\n  drop <id> [--reason text] (alias: quest abandon)\nMore: show, search, quest revise <id> --title text, review\nAdvanced:\n  repeatable, hook, watch, tick\n  Rumors: shape_work, show rumor:1, list --view rumors.open\n  Unlocks: organize_work; rewards: reward_work\n  tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nUse <command> --help.\nOutput: --json or GHOSTPAW_OUTPUT=json\nOptions: --help, --version, --compact, -q, --quiet (or GHOSTPAW_QUIET=1), --db <path>\nVersion formats: --version --short, --version --json\nDatabase: <cwd>/.ghostpaw/questlog.db\nUse --db <path> or GHOSTPAW_QUESTLOG_DB to override the default ~/.ghostpaw/questlog.db.\n\n\n",
 				"err": ""
 			}
 		],
@@ -133,30 +133,44 @@
 			["--version"],
 			"",
 			{},
-			{ "code": 0, "out": "questlog 0.15.0 (<variant>)\n", "err": "" }
+			{ "code": 0, "out": "questlog <version> (<variant>)\n", "err": "" }
 		],
 		[
 			1780242676146,
 			["-v"],
 			"",
 			{},
-			{ "code": 0, "out": "questlog 0.15.0 (<variant>)\n", "err": "" }
+			{ "code": 0, "out": "questlog <version> (<variant>)\n", "err": "" }
 		],
 		[
 			1780250150783,
 			["--version", "--json"],
 			"",
 			{},
-			{ "code": 0, "out": "{\"name\":\"questlog\",\"version\":\"0.15.0\",<variant>}\n", "err": "" }
+			{
+				"code": 0,
+				"out": "{\"name\":\"questlog\",\"version\":\"<version>\",<variant>}\n",
+				"err": ""
+			}
 		],
 		[
 			1780260901784,
 			["--json", "--version"],
 			"",
 			{},
-			{ "code": 0, "out": "{\"name\":\"questlog\",\"version\":\"0.15.0\",<variant>}\n", "err": "" }
+			{
+				"code": 0,
+				"out": "{\"name\":\"questlog\",\"version\":\"<version>\",<variant>}\n",
+				"err": ""
+			}
 		],
-		[1780292467292, ["--version", "--short"], "", {}, { "code": 0, "out": "0.15.0\n", "err": "" }],
+		[
+			1780292467292,
+			["--version", "--short"],
+			"",
+			{},
+			{ "code": 0, "out": "<version>\n", "err": "" }
+		],
 		[
 			1780326053322,
 			["--short"],

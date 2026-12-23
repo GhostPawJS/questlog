@@ -479,7 +479,7 @@ let call_tool db ~name input =
   let input =
     match Json.parse input with
     | input -> input
-    | exception error -> raise (Error (Fault.message error))
+    | exception error when Fault.is_own error -> raise (Error (Fault.message error))
   in
   match Session.call_on db name input with
   | answer, false -> Ok (Json.print answer)

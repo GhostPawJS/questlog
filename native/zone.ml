@@ -1,6 +1,7 @@
 (** The time zone of this process. *)
 
-external seconds : (float[@unboxed]) -> (float[@unboxed]) = "questlog_no_bytecode" "questlog_zone_offset"
+external seconds : (float[@unboxed]) -> (float[@unboxed])
+  = "questlog_no_bytecode" "questlog_zone_offset"
 [@@noalloc]
 
 external real_path : string -> string = "questlog_realpath"
@@ -14,19 +15,31 @@ let of_path path =
       String.sub path start (String.length path - start))
     (Text.index path folder)
 
+(** The zone of a process that is set to it. For the names of Greenwich that JavaScript takes for
+    UTC, its own [Date] still says GMT. *)
+let named = function
+  | "GMT" | "GMT0" | "GMT+0" | "GMT-0" | "Etc/GMT" -> Zones.find "Greenwich"
+  | name -> Zones.find name
+
 let find () =
   match Sys.getenv_opt "TZ" with
   | None ->
-      let path = match real_path "/etc/localtime" with path -> path | exception _ -> "" in
-      Option.bind (of_path path) Zones.find
+      let path =
+        match real_path "/etc/localtime" with
+        | path -> path
+        | exception error when Fault.is_own error -> ""
+      in
+      Option.bind (of_path path) named
   | Some name ->
       let name =
         if String.starts_with ~prefix:":" name then String.sub name 1 (String.length name - 1)
         else name
       in
-      Zones.find (Option.value (of_path name) ~default:name)
+      named (Option.value (of_path name) ~default:name)
 
-type t = Known of Zones.t | System  (** rules like [EST5EDT,M3.2.0,M11.1.0] are left to the system *)
+type t =
+  | Known of Zones.t
+  | System  (** rules like [EST5EDT,M3.2.0,M11.1.0] are left to the system *)
 
 let zone = Atomic.make None
 
