@@ -15,13 +15,16 @@ let memory session =
       session.memory <- Some db;
       db
 
+(** Runs a tool on an open database. *)
+let run_on db tool input =
+  match Tool.checked tool with
+  | Now run -> Later.return (run db input)
+  | Later run -> run db input
+
 let run session (tool : Tool.tool) input =
   let answer () =
     match Tool.checked tool with
-    | run when session.path = Opening.memory -> (
-        match run with
-        | Now run -> Later.return (run (memory session) input)
-        | Later run -> run (memory session) input)
+    | _ when session.path = Opening.memory -> run_on (memory session) tool input
     | Now run ->
         Later.return
           (Opening.run session.path ~read_only:tool.read_only (fun db -> run db input))
@@ -34,9 +37,12 @@ let run session (tool : Tool.tool) input =
     | error -> Fault.rethrow error)
 
 (** Runs a tool by name; the flag tells whether its result is an error. *)
-let call session name input =
-  let tool = List.find (fun (tool : Tool.tool) -> tool.name = name) Tools.all in
-  Later.map (fun answer -> (Tool.to_json answer, not (Tool.is_ok answer))) (run session tool input)
+let call_by run name input =
+  let tool = Option.get (Tools.find name) in
+  Later.map (fun answer -> (Tool.to_json answer, not (Tool.is_ok answer))) (run tool input)
+
+let call session name input = call_by (run session) name input
+let call_on db name input = call_by (run_on db) name input
 
 let close session =
   Option.iter Db.close session.memory;

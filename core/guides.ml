@@ -93,7 +93,7 @@ createServer(async (req, res) => {
   const expected = createHmac('sha256', secret).update(timestamp + '.').update(rawBody).digest();
   const signature = String(h['x-questlog-signature'] || '');
   const actual = Buffer.from(signature.slice(7), 'hex');
-  if (!id || !/^\d+$/.test(timestamp) || age > 300 || age < -300 || !/^sha256=[a-f0-9]{64}$/.test(signature) || actual.length !== expected.length || !timingSafeEqual(actual, expected)) { res.writeHead(401).end(); return; }
+  if (!id || !/^|js} ^ "\\d" ^ {js|+$/.test(timestamp) || age > 300 || age < -300 || !/^sha256=[a-f0-9]{64}$/.test(signature) || actual.length !== expected.length || !timingSafeEqual(actual, expected)) { res.writeHead(401).end(); return; }
   if (!seen.has(id)) { seen.add(id); console.log(JSON.parse(rawBody)); }
   res.writeHead(204).end();
 }).listen(8080, '127.0.0.1');

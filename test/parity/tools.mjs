@@ -1,5 +1,6 @@
 // Compares random sessions of tool calls, their results and the rows they leave, with the last
 // TypeScript release: node test/parity/tools.mjs <built checkout of 0.15.0> [seed] [sessions] [calls]
+// With LIBRARY=dist/index.js, the npm package is compared instead of the native engine.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -222,6 +223,10 @@ const rows = (db) =>
 		// Events of one moment and those of claims have ids that no two runs share.
 		return (name === 'hook_events' ? found.map((row) => JSON.stringify(row)).sort() : found.map((row) => JSON.stringify(row))).join();
 	});
+const library = process.env.LIBRARY;
+const [program, ...given] = library
+	? [process.execPath, '--no-warnings', 'test/calls.mjs', library]
+	: ['_build/default/test/calls.exe'];
 let compared = 0;
 let differences = 0;
 let defects = 0;
@@ -252,7 +257,7 @@ for (let session = 0; session < Number(sessions); session++) {
 		expected.push(answer);
 	}
 	const file = join(folder, `${session}.db`);
-	const run = spawnSync('_build/default/test/calls.exe', [file], {
+	const run = spawnSync(program, [...given, file], {
 		input: `${lines.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 30,
 	});
 	const received = run.stdout.split('\n');
