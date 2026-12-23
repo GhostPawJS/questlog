@@ -12,3 +12,7 @@ coverage/
 server.mcpb
 bench-results.json
 dist-sea/
+
+_build/
+# Where CI installs OCaml
+_opam/

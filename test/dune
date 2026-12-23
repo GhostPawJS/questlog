@@ -1,0 +1,4 @@
+(executables
+ (names probe calls)
+ (modules probe calls)
+ (libraries ghostpaw-questlog.engine))

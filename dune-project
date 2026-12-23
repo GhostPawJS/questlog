@@ -1,0 +1,16 @@
+(lang dune 3.20)
+(using melange 1.0)
+(name ghostpaw-questlog)
+(license MIT)
+(generate_opam_files true)
+(authors "Anonyfox <max@anonyfox.com>")
+(maintainers "Anonyfox <max@anonyfox.com>")
+(source (github GhostPawJS/questlog))
+(package
+ (name ghostpaw-questlog)
+ (synopsis "Local quest log and planning engine")
+ (description "Rumors, quests, questlines, recurring work, rewards and webhooks on SQLite, as a library, a CLI and an MCP server.")
+ (depends
+  (ocaml (>= 5.4))
+  (melange :with-dev-setup)
+  (hunt :with-test)))
