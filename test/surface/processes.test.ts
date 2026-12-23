@@ -1,9 +1,13 @@
 /** What only a real process shows, on both builds. */
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { test } from 'node:test';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
+import { type TestContext, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { cliFixture } from '../support/cli.ts';
+import { cliFixture, program } from '../support/cli.ts';
 
 const request = (id: number, method: string, params: object = {}) =>
 	`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;
@@ -82,4 +86,72 @@ test('show names each kind of item', async (t) => {
 		assert.ok(shown.out.includes(String(title)), shown.out);
 	}
 	assert.equal((await run(['show', 'quest:1'])).code, 3);
+});
+
+const start = (path: string, ...args: string[]) =>
+	spawn(program[0], [...program.slice(1), '--db', path, ...args], { stdio: 'ignore' });
+
+/** Answers `/fast` at once and `/slow` after a while; [slow] resolves when that one is asked. */
+async function receiver(t: TestContext) {
+	let ask = () => {};
+	const slow = new Promise<void>((resolve) => {
+		ask = resolve;
+	});
+	const server = createServer((request, response) => {
+		if (request.url === '/fast') return response.end();
+		ask();
+		setTimeout(() => response.end(), 3000).unref();
+	}).listen(0, '127.0.0.1');
+	t.after(() => server.close().closeAllConnections());
+	await once(server, 'listening');
+	return { slow, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+test('a delivery is recorded while another one still waits for its answer', async (t) => {
+	const { run, path } = cliFixture(t);
+	const { slow, url } = await receiver(t);
+	for (const place of ['slow', 'fast']) await run(['hook', 'add', `${url}/${place}`]);
+	await run(['capture_rumor', '--title', 'Tea is out']);
+	const tick = start(path, 'tick', '--json');
+	const over = once(tick, 'close');
+	await slow;
+	const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 });
+	t.after(() => db.close());
+	const states = () =>
+		db
+			.prepare('SELECT status FROM hook_deliveries ORDER BY target_id')
+			.all()
+			.map(({ status }) => status);
+	const patience = Date.now() + 2500;
+	while (states()[1] === 'pending' && Date.now() < patience)
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.deepEqual(states(), ['pending', 'delivered']);
+	assert.deepEqual(await over, [0, null]);
+	assert.deepEqual(states(), ['delivered', 'delivered']);
+});
+
+test('watch finishes its round however often it is asked to stop', async (t) => {
+	if (process.platform === 'win32') return;
+	const { run, path } = cliFixture(t);
+	const { slow, url } = await receiver(t);
+	await run(['hook', 'add', `${url}/slow`]);
+	await run(['capture_rumor', '--title', 'Tea is out']);
+	const watch = start(path, 'watch', '--interval', '5');
+	const over = once(watch, 'close');
+	await slow;
+	for (let i = 0; i < 2; i++) {
+		watch.kill('SIGINT');
+		await new Promise((resolve) => setTimeout(resolve, 200));
+	}
+	assert.deepEqual(await over, [0, null]);
+});
+
+test('a database that stays locked is an error of the command', async (t) => {
+	const { run, path } = cliFixture(t);
+	await run(['add', 'Tea']);
+	const db = new DatabaseSync(path);
+	t.after(() => db.close());
+	db.exec('BEGIN IMMEDIATE');
+	const { code, out, err } = await run(['add', 'Milk', '--json']);
+	assert.deepEqual({ code, out, err }, { code: 1, out: '', err: 'Error: database is locked\n' });
 });

@@ -1,6 +1,8 @@
 (** Sends deliveries. *)
 
-external post_all : (string * string array * string) array -> int -> int array = "questlog_post_all"
+external post_all : (string * string array * string) array -> int -> (int -> int -> unit) -> unit
+  = "questlog_post_all"
+(** Calls back with the index and the status of each request as soon as it is over. *)
 
 (* Ports of other protocols, which browsers and Node.js refuse to talk to. *)
 let bad_ports =
@@ -116,40 +118,46 @@ let prepare (request : Delivery.request) =
 
 let is_redirect status = List.mem status [ 301; 302; 303; 307; 308 ]
 
-(** What becomes of each request, all of them sent at once. *)
-let send requests : Delivery.outcome list =
-  let prepared = List.map prepare requests in
-  let statuses = post_all (Array.of_list (List.filter_map Fun.id prepared)) 5000 in
-  let next = ref 0 in
-  List.map
-    (function
-      | None -> Delivery.Failed "NetworkError"
-      | Some _ -> (
-          let status = statuses.(!next) in
-          incr next;
-          match status with
-          | -1 -> Delivery.Failed "TimeoutError"
-          | status when status = 0 || status = 407 || is_redirect status -> Failed "NetworkError"
-          | status -> Status status))
-    prepared
+let outcome status : Delivery.outcome =
+  match status with
+  | -1 -> Failed "TimeoutError"
+  | status when status = 0 || status = 407 || is_redirect status -> Failed "NetworkError"
+  | status -> Status status
 
 (* {1 Webhooks} *)
 
+(** Sends all claims at once and records each answer when it comes, whatever the others do. An error
+    while recording one waits until all have had their turn. *)
 let settle db claims ~now =
-  let requests = List.map (fun claim -> Delivery.request db claim ~now) claims in
-  List.map2
-    (fun claim outcome -> Delivery.settle db claim outcome ~now:(Clock.now ()))
-    claims (send requests)
+  let arrived = ref 0 and failure = ref None in
+  let record claim outcome =
+    try if Delivery.settle db claim outcome ~now:(Clock.now ()) then incr arrived
+    with error -> if Option.is_none !failure then failure := Some error
+  in
+  let requests = List.map (fun claim -> (claim, prepare (Delivery.request db claim ~now))) claims in
+  let fit, unfit =
+    List.partition_map
+      (function claim, Some sent -> Either.Left (claim, sent) | claim, None -> Right claim)
+      requests
+  in
+  List.iter (fun claim -> record claim (Failed "NetworkError")) unfit;
+  let senders = Array.of_list (List.map fst fit) in
+  post_all
+    (Array.of_list (List.map snd fit))
+    5000
+    (fun at status -> record senders.(at) (outcome status));
+  Option.iter raise !failure;
+  !arrived
 
 let tick db ~dry_run ~consumer ~within : Tick.report =
   let round = Tick.start db ~dry_run ~consumer ~within ~now:(Clock.now ()) in
-  let arrived = if dry_run then [] else settle db round.claims ~now:(Clock.now ()) in
-  Tick.report db round ~sent:(List.length (List.filter Fun.id arrived))
+  let sent = if dry_run then 0 else settle db round.claims ~now:(Clock.now ()) in
+  Tick.report db round ~sent
 
 (** Sends a test event; answers the id of the delivery and whether it arrived. *)
 let test db id =
   let claim = Delivery.test db id ~now:(Clock.now ()) in
-  (claim.delivery.id, settle db [ claim ] ~now:(Clock.now ()) = [ true ])
+  (claim.delivery.id, settle db [ claim ] ~now:(Clock.now ()) = 1)
 
 external sleep : int -> unit = "questlog_sleep"
 

@@ -163,9 +163,11 @@ let create path =
   Db.be_patient db;
   match
     use_wal db;
-    if Schema.is_current db then
+    if Schema.is_current db then (
       let version = schema_version db in
-      { before = version; after = version }
+      (* That nobody else lets go of the file is an error here, and not one of the work to come. *)
+      Db.transaction db ignore;
+      { before = version; after = version })
     else
       Db.transaction db (fun () ->
           let before = schema_version db in

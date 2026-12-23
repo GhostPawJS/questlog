@@ -447,8 +447,8 @@ type hit = Questlog_engine.Search.hit = {
 }
 
 val search : db -> ?now:float -> ?raw:bool -> string -> hit list
-(** Quests, then rumors, that hold the words of a query, best first. [raw] takes it as an FTS5
-    expression. *)
+(** Quests, then rumors, that hold the words of a query, both in the order of their creation. [raw]
+    takes it as an FTS5 expression. *)
 
 (** {1 What is due}
 

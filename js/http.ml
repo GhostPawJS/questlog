@@ -1,12 +1,7 @@
 (** Sends deliveries, with the [fetch] of the platform. *)
 
 type fetch
-
-type transport = {
-  clock : unit -> float;
-  fetch : fetch;
-  timeout : float;  (** in milliseconds *)
-}
+type transport = { clock : unit -> float; fetch : fetch; timeout : float  (** in milliseconds *) }
 
 let longest_wait = 5000.
 let global_fetch : fetch = [%mel.raw "(url, options) => globalThis.fetch(url, options)"]
@@ -91,7 +86,7 @@ let until_stopped : (signal -> unit Later.t) -> unit Later.t =
     {|async (run) => {
 	const controller = new AbortController();
 	const stop = () => controller.abort();
-	process.once('SIGINT', stop).once('SIGTERM', stop);
+	process.on('SIGINT', stop).on('SIGTERM', stop);
 	process.stdout.on('error', stop);
 	try {
 		await run(controller.signal);

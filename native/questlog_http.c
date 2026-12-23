@@ -6,7 +6,7 @@
 
 #include <curl/curl.h>
 
-#include <caml/alloc.h>
+#include <caml/callback.h>
 #include <caml/fail.h>
 #include <caml/memory.h>
 #include <caml/mlvalues.h>
@@ -18,6 +18,7 @@ typedef struct {
   CURL *curl;
   struct curl_slist *headers;
   long status; /* or one of the above */
+  int is_told;
 } exchange;
 
 static pthread_once_t once = PTHREAD_ONCE_INIT;
@@ -62,23 +63,30 @@ static const char *certificates(void) {
   return NULL;
 }
 
-static void perform(CURLM *multi, exchange *exchanges, mlsize_t count) {
-  int running = 0, left;
-  do {
-    if (curl_multi_perform(multi, &running) != CURLM_OK) break;
+/* Carries on until another exchange is over; answers its index, or [count] when none is left. */
+static mlsize_t next_done(CURLM *multi, exchange *exchanges, mlsize_t count) {
+  int running, left;
+  for (;;) {
+    CURLMcode code = curl_multi_perform(multi, &running);
     for (CURLMsg *message; (message = curl_multi_info_read(multi, &left)) != NULL;) {
       if (message->msg != CURLMSG_DONE) continue;
       for (mlsize_t i = 0; i < count; i++)
-        if (exchanges[i].curl == message->easy_handle && exchanges[i].status == FAILED &&
-            message->data.result == CURLE_OPERATION_TIMEDOUT)
-          exchanges[i].status = TIMED_OUT;
+        if (exchanges[i].curl == message->easy_handle) {
+          if (exchanges[i].status == FAILED && message->data.result == CURLE_OPERATION_TIMEDOUT)
+            exchanges[i].status = TIMED_OUT;
+          return i;
+        }
     }
-  } while (running > 0 && curl_multi_wait(multi, NULL, 0, 1000, NULL) == CURLM_OK);
+    if (code != CURLM_OK || running == 0 ||
+        curl_multi_wait(multi, NULL, 0, 1000, NULL) != CURLM_OK)
+      return count;
+  }
 }
 
-/* requests: an array of (url, headers, body). */
-value questlog_post_all(value requests, value milliseconds) {
-  CAMLparam1(requests);
+/* requests: an array of (url, headers, body). Calls [arrived] with the index and the status of
+   each as soon as it is over. */
+value questlog_post_all(value requests, value milliseconds, value arrived) {
+  CAMLparam2(requests, arrived);
   CAMLlocal1(result);
   mlsize_t count = Wosize_val(requests);
   long timeout = Long_val(milliseconds);
@@ -109,8 +117,19 @@ value questlog_post_all(value requests, value milliseconds) {
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, ignore);
     curl_multi_add_handle(multi, curl);
   }
+  result = Val_unit;
+  for (mlsize_t done = 0; done < count && !Is_exception_result(result);) {
+    caml_enter_blocking_section_no_pending();
+    done = next_done(multi, exchanges, count);
+    caml_leave_blocking_section();
+    if (done == count) break;
+    exchanges[done].is_told = 1;
+    result = caml_callback2_exn(arrived, Val_long(done), Val_long(exchanges[done].status));
+  }
+  for (mlsize_t i = 0; i < count && !Is_exception_result(result); i++)
+    if (!exchanges[i].is_told)
+      result = caml_callback2_exn(arrived, Val_long(i), Val_long(exchanges[i].status));
   caml_enter_blocking_section_no_pending();
-  perform(multi, exchanges, count);
   for (mlsize_t i = 0; i < count; i++) {
     if (exchanges[i].curl == NULL) continue;
     curl_multi_remove_handle(multi, exchanges[i].curl);
@@ -119,8 +138,7 @@ value questlog_post_all(value requests, value milliseconds) {
   }
   curl_multi_cleanup(multi);
   caml_leave_blocking_section();
-  result = caml_alloc(count, 0);
-  for (mlsize_t i = 0; i < count; i++) Store_field(result, i, Val_long(exchanges[i].status));
   free(exchanges);
-  CAMLreturn(result);
+  if (Is_exception_result(result)) caml_raise(Extract_exception(result));
+  CAMLreturn(Val_unit);
 }
