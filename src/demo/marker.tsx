@@ -1,5 +1,5 @@
-import type { MarkerId } from '../markers/index.ts';
-import { markerLookup } from '../markers/index.ts';
+import type { MarkerId } from '@ghostpaw/questlog';
+import { markers } from '@ghostpaw/questlog';
 
 interface QuestMarkerProps {
 	markerId: MarkerId | null;
@@ -9,7 +9,7 @@ interface QuestMarkerProps {
 export function QuestMarker({ markerId, size = 'md' }: QuestMarkerProps) {
 	if (markerId === null) return null;
 
-	const def = markerLookup[markerId];
+	const def = markers.markerLookup[markerId];
 	const familyClass = def.family === 'attention' ? 'attention' : '';
 
 	return (

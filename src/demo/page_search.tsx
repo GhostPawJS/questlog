@@ -1,10 +1,12 @@
+import type { SearchQuestlogToolResult } from '@ghostpaw/questlog';
+import { tools } from '@ghostpaw/questlog';
 import { useState } from 'preact/hooks';
-import type { SearchQuestlogToolResult } from '../tools/search_questlog_tool.ts';
-import { searchQuestlogToolHandler } from '../tools/search_questlog_tool.ts';
 import { navigate } from './app.tsx';
 import { useQuestlog } from './context.ts';
 import { QuestMarker } from './marker.tsx';
 import { Badge, EmptyState, Panel } from './ui.tsx';
+
+const { searchQuestlogToolHandler } = tools;
 
 const SUGGESTED = ['launch', 'QA', 'press', 'NFT', 'playtest'] as const;
 

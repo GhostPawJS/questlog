@@ -31,23 +31,81 @@ const attempt = (run) => {
 const letters = [
 	...'aAbBzZ019 _-.,:;!?/\\"\'{}[]()+*=#@$%^&|~<>`\t\n\r',
 	...'éÉäßıİſKΣσςαЖжßŒœæÆøØłŁñÑ、。日本語한글あア１Ａ–—…“”€©\u00a0\u2003\ufeff\u0301\u200d😀👩🏽',
-	'ab', 'the ', 'Quest', 'quest', '  ', '00', '12', 'ﬁ', 'Å', 'A\u030a',
+	'ab',
+	'the ',
+	'Quest',
+	'quest',
+	'  ',
+	'00',
+	'12',
+	'ﬁ',
+	'Å',
+	'A\u030a',
 ];
 const words = () => some(pick([3, 8, 20]), letters).join('');
 const value = (depth) =>
 	pick([
-		() => words(), () => int(-5, 5), () => random() * 10 ** int(-9, 25), () => null, () => true, () => false,
+		() => words(),
+		() => int(-5, 5),
+		() => random() * 10 ** int(-9, 25),
+		() => null,
+		() => true,
+		() => false,
 		() => (depth > 3 ? 0 : some(4, [0]).map(() => value(depth + 1))),
-		() => (depth > 3 ? {} : Object.fromEntries(some(4, [0]).map(() => [pick([words(), 'a', '1', '10', '__proto__']), value(depth + 1)]))),
+		() =>
+			depth > 3
+				? {}
+				: Object.fromEntries(
+						some(4, [0]).map(() => [
+							pick([words(), 'a', '1', '10', '__proto__']),
+							value(depth + 1),
+						]),
+					),
 	])();
 const broken = (text) => {
 	const at = int(0, text.length);
-	return text.slice(0, at) + pick(['', '"', ',', '}', '\\', 'x', '0', '\n', '\\u12', 'é', '-']) + text.slice(at + int(0, 2));
+	return (
+		text.slice(0, at) +
+		pick(['', '"', ',', '}', '\\', 'x', '0', '\n', '\\u12', 'é', '-']) +
+		text.slice(at + int(0, 2))
+	);
 };
 const pieces = [
-	...'abcxyz0189.:/?#@[]%\\ -_~!$&\'()*+,;=|^`{}<>"\t', 'http://', 'https:', '//', 'HTTP:', 'example.com', 'localhost', '127.0.0.1',
-	'0x7f.1', '[::1]', '[1:2::3]', '[::ffff:1.2.3.4]', ':80', ':443', ':8080', ':65536', '%41', '%2e', '/..', '/./', '/a/b', '?q=1', '#f',
-	'user:pw@', 'münchen.de', 'ÄÖ', 'é', '日本.jp', '😀', 'ftp:', 'mailto:', '256.1', '1.2.3.4.5', '.', '..',
+	...'abcxyz0189.:/?#@[]%\\ -_~!$&\'()*+,;=|^`{}<>"\t',
+	'http://',
+	'https:',
+	'//',
+	'HTTP:',
+	'example.com',
+	'localhost',
+	'127.0.0.1',
+	'0x7f.1',
+	'[::1]',
+	'[1:2::3]',
+	'[::ffff:1.2.3.4]',
+	':80',
+	':443',
+	':8080',
+	':65536',
+	'%41',
+	'%2e',
+	'/..',
+	'/./',
+	'/a/b',
+	'?q=1',
+	'#f',
+	'user:pw@',
+	'münchen.de',
+	'ÄÖ',
+	'é',
+	'日本.jp',
+	'😀',
+	'ftp:',
+	'mailto:',
+	'256.1',
+	'1.2.3.4.5',
+	'.',
+	'..',
 ];
 const address = () =>
 	random() < 0.5
@@ -65,21 +123,52 @@ for (let index = 0; index < Number(cases); index++) {
 	ask(
 		`text ${hex(text)}`,
 		JSON.stringify([
-			text.toLowerCase(), text.trim(), text.trimStart(), text.replace(/\s+/g, ' ').trim(),
-			text.replace(/\s+/g, ' '), text.slice(0, 5), String(text.trim() === ''), String(Number(text)),
-			String(text.length), text.split('a').join('|'), text.trim().toLowerCase().replace(/\s+/g, ' '),
+			text.toLowerCase(),
+			text.trim(),
+			text.trimStart(),
+			text.replace(/\s+/g, ' ').trim(),
+			text.replace(/\s+/g, ' '),
+			text.slice(0, 5),
+			String(text.trim() === ''),
+			String(Number(text)),
+			String(text.length),
+			text.split('a').join('|'),
+			text.trim().toLowerCase().replace(/\s+/g, ' '),
 		]),
 		text,
 	);
 	const json = JSON.stringify(value(0), null, pick([0, 0, 1]));
 	const source = random() < 0.6 ? json : broken(json).toWellFormed();
-	ask(`parse ${hex(source)}`, attempt(() => {
-		const parsed = JSON.parse(source);
-		return `${JSON.stringify(parsed)}${JSON.stringify(parsed, null, 2)}${Object(parsed) === parsed && !Array.isArray(parsed) ? '[object Object]' : String(parsed)}`;
-	}).toWellFormed(), source);
-	const number = pick([() => random() * 10 ** int(-20, 25), () => int(-1e6, 1e6) / 8, () => int(-1e15, 1e15) / 1000, () => 2 ** int(-60, 90)])() * pick([1, -1]);
-	ask(`number ${bits(number)}`, `${number} ${Math.abs(number) < 1e15 ? number.toFixed(2) : '-'} ${Math.round(number)}`.replaceAll('-0 ', '0 ').replace(/-0$/, '0'), number);
-	const key = () => pick([() => `quest:${int(0, 200)}`, () => `occurrence:${int(1, 12)}:${int(-20, 200)}`, () => new Date(int(-7e13, 3e14)).toISOString(), () => `e_${pick(['quest.due', 'quest.overdue', 'rumor.captured'])}_${int(1, 30)}_${pick(['', int(1, 9)])}_${int(1, 300)}`])();
+	ask(
+		`parse ${hex(source)}`,
+		attempt(() => {
+			const parsed = JSON.parse(source);
+			return `${JSON.stringify(parsed)}${JSON.stringify(parsed, null, 2)}${Object(parsed) === parsed && !Array.isArray(parsed) ? '[object Object]' : String(parsed)}`;
+		}).toWellFormed(),
+		source,
+	);
+	const number =
+		pick([
+			() => random() * 10 ** int(-20, 25),
+			() => int(-1e6, 1e6) / 8,
+			() => int(-1e15, 1e15) / 1000,
+			() => 2 ** int(-60, 90),
+		])() * pick([1, -1]);
+	ask(
+		`number ${bits(number)}`,
+		`${number} ${Math.abs(number) < 1e15 ? number.toFixed(2) : '-'} ${Math.round(number)}`
+			.replaceAll('-0 ', '0 ')
+			.replace(/-0$/, '0'),
+		number,
+	);
+	const key = () =>
+		pick([
+			() => `quest:${int(0, 200)}`,
+			() => `occurrence:${int(1, 12)}:${int(-20, 200)}`,
+			() => new Date(int(-7e13, 3e14)).toISOString(),
+			() =>
+				`e_${pick(['quest.due', 'quest.overdue', 'rumor.captured'])}_${int(1, 30)}_${pick(['', int(1, 9)])}_${int(1, 300)}`,
+		])();
 	const [a, b] = [key(), key()];
 	ask(`order ${hex(a)} ${hex(b)}`, String(Math.sign(a.localeCompare(b))), [a, b]);
 	const target = address().toWellFormed();
@@ -93,20 +182,45 @@ for (let index = 0; index < Number(cases); index++) {
 		url.hash = '';
 	}
 	const web = ['http:', 'https:'].includes(url?.protocol);
-	ask(`url ${hex(target)}`, url === null ? 'none' : web ? `${url.protocol} ${secret} ${secret ? '' : href} ${url.href}` : url.protocol, target);
+	ask(
+		`url ${hex(target)}`,
+		url === null
+			? 'none'
+			: web
+				? `${url.protocol} ${secret} ${secret ? '' : href} ${url.href}`
+				: url.protocol,
+		target,
+	);
 	if (index % 20 === 0) {
 		const long = words().toWellFormed().repeat(int(1, 9));
-		ask(`sign ${hex(text)} ${hex(long)}`, createHmac('sha256', text).update(long).digest('hex'), [text, long]);
+		ask(`sign ${hex(text)} ${hex(long)}`, createHmac('sha256', text).update(long).digest('hex'), [
+			text,
+			long,
+		]);
 	}
 }
-const probe = spawnSync('_build/default/test/probe.exe', { input: `${requests.join('\n')}\n`, maxBuffer: 2 ** 31 });
-const answers = probe.stdout.toString().split('\n').map((line) => Buffer.from(line, 'hex').toString());
+const probe = spawnSync('_build/default/test/probe.exe', {
+	input: `${requests.join('\n')}\n`,
+	maxBuffer: 2 ** 31,
+});
+const answers = probe.stdout
+	.toString()
+	.split('\n')
+	.map((line) => Buffer.from(line, 'hex').toString());
 const failures = {};
 for (const [index, [answer, shown]] of expected.entries()) {
 	if (answers[index] === answer) continue;
 	const [kind] = requests[index].split(' ');
 	failures[kind] = (failures[kind] ?? 0) + 1;
-	if (failures[kind] <= 8) console.log(kind, JSON.stringify(shown), '\n  expected', answer.slice(0, 300), '\n  received', answers[index]?.slice(0, 300));
+	if (failures[kind] <= 8)
+		console.log(
+			kind,
+			JSON.stringify(shown),
+			'\n  expected',
+			answer.slice(0, 300),
+			'\n  received',
+			answers[index]?.slice(0, 300),
+		);
 }
 console.log(`${requests.length} comparisons, differences:`, failures);
 process.exitCode = Object.keys(failures).length === 0 ? 0 : 1;

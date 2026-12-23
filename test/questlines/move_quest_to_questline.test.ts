@@ -1,0 +1,37 @@
+import { strictEqual } from 'node:assert/strict';
+import { beforeEach, describe, it } from 'node:test';
+import type { QuestlogDb } from '@ghostpaw/questlog';
+import { read, write } from '@ghostpaw/questlog';
+import { createInitializedQuestlogDb } from '../support/db.ts';
+
+const { getQuestlineDetail } = read;
+const { createQuest, createQuestline, detachQuestFromQuestline, moveQuestToQuestline } = write;
+
+let db: QuestlogDb;
+
+beforeEach(async () => {
+	db = await createInitializedQuestlogDb();
+});
+
+describe('moveQuestToQuestline / detachQuestFromQuestline / getQuestlineDetail', () => {
+	it('moves quests into a questline and computes progress', () => {
+		const questline = createQuestline(db, { title: 'Marketing', now: 10 });
+		const quest = createQuest(db, {
+			title: 'Write copy',
+			objective: 'Draft homepage copy',
+			now: 10,
+		});
+
+		moveQuestToQuestline(db, quest.id, questline.id, 20);
+		let row = db.prepare('SELECT questline_id FROM quests WHERE id = ?').get(quest.id);
+		strictEqual(Number(row?.questline_id ?? 0), questline.id);
+
+		const detail = getQuestlineDetail(db, questline.id, 20);
+		strictEqual(detail.totalQuests, 1);
+		strictEqual(detail.openQuests, 1);
+
+		detachQuestFromQuestline(db, quest.id, 30);
+		row = db.prepare('SELECT questline_id FROM quests WHERE id = ?').get(quest.id);
+		strictEqual(row?.questline_id ?? null, null);
+	});
+});

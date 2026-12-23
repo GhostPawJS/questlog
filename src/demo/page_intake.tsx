@@ -1,10 +1,10 @@
+import { tools } from '@ghostpaw/questlog';
 import { useMemo, useState } from 'preact/hooks';
-import { captureRumorToolHandler } from '../tools/capture_rumor_tool.ts';
-import { reviewQuestlogToolHandler } from '../tools/review_questlog_tool.ts';
-import { shapeWorkToolHandler } from '../tools/shape_work_tool.ts';
 import { useQuestlog } from './context.ts';
 import { QuestMarker } from './marker.tsx';
 import { Badge, EmptyState, Explainer, FormField, Panel } from './ui.tsx';
+
+const { captureRumorToolHandler, reviewQuestlogToolHandler, shapeWorkToolHandler } = tools;
 
 export function IntakePage() {
 	const { db, revision, mutate, toast } = useQuestlog();

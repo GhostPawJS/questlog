@@ -1,10 +1,6 @@
+import type { ReviewQuestlogToolView } from '@ghostpaw/questlog';
+import { tools } from '@ghostpaw/questlog';
 import { useCallback, useMemo, useState } from 'preact/hooks';
-import { inspectQuestlogItemToolHandler } from '../tools/inspect_questlog_item_tool.ts';
-import type { ReviewQuestlogToolView } from '../tools/review_questlog_tool.ts';
-import { reviewQuestlogToolHandler } from '../tools/review_questlog_tool.ts';
-import { rewardWorkToolHandler } from '../tools/reward_work_tool.ts';
-import { runQuestToolHandler } from '../tools/run_quest_tool.ts';
-import { shapeWorkToolHandler } from '../tools/shape_work_tool.ts';
 import { useQuestlog } from './context.ts';
 import { QuestMarker } from './marker.tsx';
 import {
@@ -18,6 +14,14 @@ import {
 	relativeTime,
 	TabBar,
 } from './ui.tsx';
+
+const {
+	inspectQuestlogItemToolHandler,
+	reviewQuestlogToolHandler,
+	rewardWorkToolHandler,
+	runQuestToolHandler,
+	shapeWorkToolHandler,
+} = tools;
 
 const tabs = [
 	{ id: 'available', label: 'Available' },

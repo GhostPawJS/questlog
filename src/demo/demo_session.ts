@@ -1,13 +1,16 @@
-import { initQuestlogTables } from '../init_questlog_tables.ts';
-import { captureRumorToolHandler } from '../tools/capture_rumor_tool.ts';
-import { manageRepeatableToolHandler } from '../tools/manage_repeatable_tool.ts';
-import { organizeWorkToolHandler } from '../tools/organize_work_tool.ts';
-import { rewardWorkToolHandler } from '../tools/reward_work_tool.ts';
-import { runQuestToolHandler } from '../tools/run_quest_tool.ts';
-import { shapeWorkToolHandler } from '../tools/shape_work_tool.ts';
-import { tagWorkToolHandler } from '../tools/tag_work_tool.ts';
+import { initQuestlogTables, tools } from '@ghostpaw/questlog';
 import type { BrowserQuestlogDb } from './browser_questlog_db.ts';
 import { openBrowserQuestlogDb } from './browser_questlog_db.ts';
+
+const {
+	captureRumorToolHandler,
+	manageRepeatableToolHandler,
+	organizeWorkToolHandler,
+	rewardWorkToolHandler,
+	runQuestToolHandler,
+	shapeWorkToolHandler,
+	tagWorkToolHandler,
+} = tools;
 
 const HOUR = 3_600_000;
 const DAY = 86_400_000;

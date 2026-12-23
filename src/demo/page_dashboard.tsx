@@ -1,9 +1,11 @@
+import { tools } from '@ghostpaw/questlog';
 import { useMemo } from 'preact/hooks';
-import { reviewQuestlogToolHandler } from '../tools/review_questlog_tool.ts';
 import { navigate } from './app.tsx';
 import { useQuestlog } from './context.ts';
 import { QuestMarker } from './marker.tsx';
 import { Badge, EmptyState, Panel, SummaryCard } from './ui.tsx';
+
+const { reviewQuestlogToolHandler } = tools;
 
 function queryView(db: Parameters<typeof reviewQuestlogToolHandler>[0], view: string) {
 	// biome-ignore lint/suspicious/noExplicitAny: demo code

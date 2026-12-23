@@ -1,12 +1,16 @@
+import { tools } from '@ghostpaw/questlog';
 import { useMemo, useState } from 'preact/hooks';
-import { inspectQuestlogItemToolHandler } from '../tools/inspect_questlog_item_tool.ts';
-import { manageRepeatableToolHandler } from '../tools/manage_repeatable_tool.ts';
-import { organizeWorkToolHandler } from '../tools/organize_work_tool.ts';
-import { reviewQuestlogToolHandler } from '../tools/review_questlog_tool.ts';
-import { shapeWorkToolHandler } from '../tools/shape_work_tool.ts';
 import { useQuestlog } from './context.ts';
 import { QuestMarker } from './marker.tsx';
 import { Badge, DataRow, EmptyState, Explainer, FormField, Panel, relativeTime } from './ui.tsx';
+
+const {
+	inspectQuestlogItemToolHandler,
+	manageRepeatableToolHandler,
+	organizeWorkToolHandler,
+	reviewQuestlogToolHandler,
+	shapeWorkToolHandler,
+} = tools;
 
 interface QuestlineFullDetail {
 	id: number;

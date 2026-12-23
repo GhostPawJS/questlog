@@ -104,7 +104,15 @@ const views = [
 	'repeatables.due_anchors',
 	'rumors',
 ];
-const zones = ['Europe/Berlin', 'America/New_York', 'Asia/Kolkata', 'Bad/Zone', 'none', '+02:00', ''];
+const zones = [
+	'Europe/Berlin',
+	'America/New_York',
+	'Asia/Kolkata',
+	'Bad/Zone',
+	'none',
+	'+02:00',
+	'',
+];
 const tool = (name, input) => ['call', name, JSON.stringify(input)];
 const steps = [
 	() => [
@@ -218,9 +226,9 @@ const fixed = [
 	['migrate'],
 	['migrate', '--json'],
 	['migrate', '-j', '-q'],
-	...plain.flatMap((name) => [[name], [name, '--help'], [name, '-h', 'x']]).filter(
-		(args) => !(args.length === 1 && (args[0] === 'mcp' || args[0] === 'watch')),
-	),
+	...plain
+		.flatMap((name) => [[name], [name, '--help'], [name, '-h', 'x']])
+		.filter((args) => !(args.length === 1 && (args[0] === 'mcp' || args[0] === 'watch'))),
 	...tools.flatMap((name) => [
 		['describe', name],
 		[name],
@@ -296,8 +304,16 @@ const fixed = [
 	['call', 'run_quest', '{"action":"finish","questId":1}'],
 	['call', 'shape_work', '{"action":"create_quest"}'],
 	['call', 'shape_work', '{"action":"create_quest","quest":{"title":"t"}}'],
-	['call', 'shape_work', '{"action":"create_quest","tz":"Bad/Zone","quest":{"title":"t","objective":"o","dueAt":"today"}}'],
-	['call', 'shape_work', '{"action":"create_quest","quest":{"title":"t","objective":"o","dueAt":5}}'],
+	[
+		'call',
+		'shape_work',
+		'{"action":"create_quest","tz":"Bad/Zone","quest":{"title":"t","objective":"o","dueAt":"today"}}',
+	],
+	[
+		'call',
+		'shape_work',
+		'{"action":"create_quest","quest":{"title":"t","objective":"o","dueAt":5}}',
+	],
 	['search_questlog', '--query', 'deploy'],
 	['search-questlog', '--query', 'deploy', '--limit', '2'],
 	['search_questlog', '--nope', '1'],
@@ -387,7 +403,15 @@ if (commands === 'fixed') {
 	for (const args of fixed) compare(args);
 	for (const [args, input] of withInput) compare(args, input);
 	const env = { GHOSTPAW_OUTPUT: 'json' };
-	for (const args of [['list'], ['show', '1'], ['skill'], ['tools', '-h'], ['add', '--', 'y'], ['hook', 'list'], []])
+	for (const args of [
+		['list'],
+		['show', '1'],
+		['skill'],
+		['tools', '-h'],
+		['add', '--', 'y'],
+		['hook', 'list'],
+		[],
+	])
 		compare(args, '', env);
 	compare(['list'], '', { GHOSTPAW_QUIET: '1' });
 	compare(['add', 'x'], '', { GHOSTPAW_QUESTLOG_DB: 'env.db' });

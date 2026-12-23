@@ -1,4 +1,3 @@
-import type { QuestlogDb } from './database.ts';
 import type { MarkerId } from './markers.ts';
 import type { RepeatableQuestRewardInput } from './rewards.ts';
 
@@ -75,15 +74,6 @@ interface DueRepeatableAnchor {
 	markerId: MarkerId;
 }
 
-/**
- * Loads a single active repeatable quest or throws.
- */
-declare function getRepeatableQuestOrThrow(
-	db: QuestlogDb,
-	repeatableQuestId: number,
-): RepeatableQuest;
-
-export { getRepeatableQuestOrThrow };
 export type {
 	CreateRepeatableQuestInput,
 	DueRepeatableAnchor,

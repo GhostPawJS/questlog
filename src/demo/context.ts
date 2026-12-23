@@ -1,6 +1,6 @@
+import type { QuestlogDb } from '@ghostpaw/questlog';
 import { createContext } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { QuestlogDb } from '../database.ts';
 
 export interface QuestlogContextValue {
 	db: QuestlogDb;

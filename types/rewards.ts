@@ -1,5 +1,3 @@
-import type { QuestlogDb } from './database.ts';
-
 /**
  * A generic reward attached to a concrete quest.
  */
@@ -51,10 +49,4 @@ interface RepeatableQuestRewardInput {
 	now?: number;
 }
 
-/**
- * Loads a single active quest reward or throws.
- */
-declare function getQuestRewardOrThrow(db: QuestlogDb, rewardId: number): QuestReward;
-
-export { getQuestRewardOrThrow };
 export type { QuestReward, QuestRewardInput, RepeatableQuestReward, RepeatableQuestRewardInput };

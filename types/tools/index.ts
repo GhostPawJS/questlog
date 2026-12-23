@@ -15,15 +15,10 @@ import type {
 } from '../read.ts';
 import type {
 	CreateRepeatableQuestInput,
-	getRepeatableQuestOrThrow,
 	RepeatableQuest,
 	UpdateRepeatableQuestInput,
 } from '../repeatable_quests.ts';
-import type {
-	getQuestRewardOrThrow,
-	QuestRewardInput,
-	RepeatableQuestRewardInput,
-} from '../rewards.ts';
+import type { QuestReward, QuestRewardInput, RepeatableQuestRewardInput } from '../rewards.ts';
 import type { CaptureRumorInput, RumorDetail, SettleRumorInput } from '../rumors.ts';
 import type { captureRumor, createQuest, createRepeatableQuest } from '../write.ts';
 
@@ -429,7 +424,7 @@ interface ManageRepeatableToolData {
 	created?: ToolEntityRef[] | undefined;
 	updated?: ToolEntityRef[] | undefined;
 	items?: ToolListItem[] | undefined;
-	repeatableQuest?: ReturnType<typeof getRepeatableQuestOrThrow> | undefined;
+	repeatableQuest?: RepeatableQuest | undefined;
 	spawnedQuests?: Array<ReturnType<typeof getQuestDetail>> | undefined;
 }
 
@@ -682,8 +677,8 @@ type RewardWorkToolInput =
 
 interface RewardWorkToolData {
 	action: RewardWorkToolInput['action'];
-	reward?: ReturnType<typeof getQuestRewardOrThrow> | undefined;
-	rewards?: Array<ReturnType<typeof getQuestRewardOrThrow>> | undefined;
+	reward?: QuestReward | undefined;
+	rewards?: Array<QuestReward> | undefined;
 	target: RewardWorkToolInput['target'];
 }
 

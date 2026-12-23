@@ -1,13 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { questlogSkills } from '../../src/skills/skill_registry.ts';
-import { questlogSkillSpec } from '../../src/surface/questlog_skill_spec.ts';
-import { questlogSurfaceTools } from '../../src/surface/questlog_surface_tools.ts';
+import { skills, tools } from '@ghostpaw/questlog';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 export const config = {
 	slug: 'questlog',
-	skill: questlogSkillSpec,
-	workflows: questlogSkills,
+	workflows: skills.questlogSkills,
 	manifest: {
 		name: 'ghostpaw-questlog',
 		version: pkg.version,
@@ -48,5 +45,5 @@ export const mcpbSpec = {
 			default: `\${HOME}/.ghostpaw/questlog.db`,
 		},
 	},
-	tools: questlogSurfaceTools.map(({ name, description }) => ({ name, description })),
+	tools: tools.questlogTools.map(({ name, description }) => ({ name, description })),
 };

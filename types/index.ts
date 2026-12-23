@@ -12,7 +12,27 @@ export type { MarkerDefinition, MarkerId } from './markers.ts';
 export * as markers from './markers.ts';
 export type * from './questlines.ts';
 export type * from './quests.ts';
-export type * from './read.ts';
+export type {
+	getQuestDetail,
+	getQuestlineDetail,
+	getRumorDetail,
+	getRumorOutputs,
+	listActiveQuests,
+	listAvailableQuests,
+	listBlockedQuests,
+	listDeferredQuests,
+	listDueRepeatableQuestAnchors,
+	listDueSoonQuests,
+	listInProgressQuests,
+	listMissedScheduledQuests,
+	listOpenQuests,
+	listOverdueQuests,
+	listQuestlines,
+	listResolvedQuests,
+	listRumors,
+	listScheduledForDay,
+	listScheduledNow,
+} from './read.ts';
 export * as read from './read.ts';
 export type * from './repeatable_quests.ts';
 export type * from './rewards.ts';
