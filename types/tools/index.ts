@@ -2,6 +2,9 @@
 
 import type { QuestlogDb } from '../database.ts';
 import type { DueInput, DueItem } from '../due.ts';
+
+export type { DueInput, DueItem };
+
 import type { HookDelivery } from '../hooks.ts';
 import type { MarkerId } from '../markers.ts';
 import type { CreateQuestlineInput, UpdateQuestlineInput } from '../questlines.ts';

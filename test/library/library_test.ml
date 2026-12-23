@@ -227,6 +227,7 @@ let%test_unit "what cannot be done raises what the interface says" =
       fails (refused "Quest title must not be empty.") (fun () -> quest db "  ");
       fails (refused "Quest 7 was not found.") (fun () -> Quest.start db 7);
       fails (function Error _ -> true | _ -> false) (fun () -> open_ "/dev/null/x.db");
+      fails (function Error _ -> true | _ -> false) (fun () -> open_ "questlog\000.db");
       let path = Filename.temp_file "questlog-library" ".db" in
       Out_channel.with_open_bin path (fun file -> output_string file (String.make 9000 'x'));
       Fun.protect

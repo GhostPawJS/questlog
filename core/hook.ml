@@ -166,6 +166,7 @@ let c_file = Db.col 0 "file"
 
 (** The name of the file without folder and extension. *)
 let name_of path =
+  let path = if Host.is_windows () then Text.replace_all path "\\" "/" else path in
   let base = List.fold_left (fun _ part -> part) path (Text.split path "/") in
   match List.rev (Text.split base ".") with
   | _ :: (_ :: _ as rest) when Text.concat "." (List.rev rest) <> "" ->

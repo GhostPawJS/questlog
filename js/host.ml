@@ -60,7 +60,8 @@ let read_file : string -> string option =
 	}
 }|}]
 
-let exists : string -> bool = [%mel.raw "path => process.getBuiltinModule('node:fs').existsSync(path)"]
+let exists : string -> bool =
+  [%mel.raw "path => process.getBuiltinModule('node:fs').existsSync(path)"]
 
 let is_file : string -> bool =
   [%mel.raw
@@ -72,7 +73,8 @@ let is_file : string -> bool =
 	}
 }|}]
 
-let real_path : string -> string = [%mel.raw "path => process.getBuiltinModule('node:fs').realpathSync(path)"]
+let real_path : string -> string =
+  [%mel.raw "path => process.getBuiltinModule('node:fs').realpathSync(path)"]
 
 (** Inode and change time; empty when the file is gone. *)
 let fingerprint : string -> string =
@@ -105,6 +107,14 @@ let create_private : string -> unit =
 }|}]
 
 let home : unit -> string = [%mel.raw "() => process.getBuiltinModule('node:os').homedir()"]
-let join : string -> string -> string = [%mel.raw "(base, path) => process.getBuiltinModule('node:path').join(base, path)"]
-let absolute : string -> string = [%mel.raw "path => process.getBuiltinModule('node:path').resolve(path)"]
-let dirname : string -> string = [%mel.raw "path => process.getBuiltinModule('node:path').dirname(path)"]
+
+let join : string -> string -> string =
+  [%mel.raw "(base, path) => process.getBuiltinModule('node:path').join(base, path)"]
+
+let absolute : string -> string =
+  [%mel.raw "path => process.getBuiltinModule('node:path').resolve(path)"]
+
+let is_windows : unit -> bool = [%mel.raw "() => globalThis.process?.platform === 'win32'"]
+
+let dirname : string -> string =
+  [%mel.raw "path => process.getBuiltinModule('node:path').dirname(path)"]

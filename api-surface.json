@@ -2673,7 +2673,7 @@
 		"kind": "type",
 		"type": "\"quest.due\" | \"quest.overdue\" | \"quest.unblocked\" | \"repeatable.spawned\" | \"rumor.captured\"",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -3328,7 +3328,7 @@
 		"kind": "type",
 		"type": "\"quest.due\" | \"quest.overdue\" | \"quest.unblocked\" | \"repeatable.spawned\" | \"rumor.captured\"",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -3670,7 +3670,7 @@
 		"kind": "type",
 		"type": "JsonSchemaType",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -4247,7 +4247,7 @@
 		"kind": "type",
 		"type": "MarkerId",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -4611,7 +4611,7 @@
 		"kind": "type",
 		"type": "MarkerId",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -5723,11 +5723,11 @@
 		"kind": "type",
 		"type": "QuestlogSkillRegistry",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => ArrayIterator<QuestlogSkill>",
 				"optional": false
 			},
-			"__@unscopables@990": {
+			"__@unscopables@992": {
 				"type": "{ readonly [x: number]: boolean | undefined; readonly length?: boolean | undefined; toString?: boolean | undefined; toLocaleString?: boolean | undefined; concat?: boolean | undefined; join?: boolean | undefined; slice?: boolean | undefined; indexOf?: boolean | undefined; lastIndexOf?: boolean | undefined; every?: boolean | undefined; some?: boolean | undefined; forEach?: boolean | undefined; map?: boolean | undefined; filter?: boolean | undefined; reduce?: boolean | undefined; reduceRight?: boolean | undefined; find?: boolean | undefined; findIndex?: boolean | undefined; entries?: boolean | undefined; keys?: boolean | undefined; values?: boolean | undefined; includes?: boolean | undefined; flatMap?: boolean | undefined; flat?: boolean | undefined; at?: boolean | undefined; findLast?: boolean | undefined; findLastIndex?: boolean | undefined; toReversed?: boolean | undefined; toSorted?: boolean | undefined; toSpliced?: boolean | undefined; with?: boolean | undefined; [Symbol.iterator]?: boolean | undefined; readonly [Symbol.unscopables]?: boolean | undefined; }",
 				"optional": false
 			},
@@ -6123,7 +6123,7 @@
 		"kind": "type",
 		"type": "QuestState",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -6908,7 +6908,7 @@
 		"kind": "type",
 		"type": "ReviewQuestlogToolView",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -7389,7 +7389,7 @@
 		"kind": "type",
 		"type": "RumorState",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -8128,11 +8128,11 @@
 		"kind": "type",
 		"type": "QuestlogSkillRegistry",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => ArrayIterator<QuestlogSkill>",
 				"optional": false
 			},
-			"__@unscopables@990": {
+			"__@unscopables@992": {
 				"type": "{ readonly [x: number]: boolean | undefined; readonly length?: boolean | undefined; toString?: boolean | undefined; toLocaleString?: boolean | undefined; concat?: boolean | undefined; join?: boolean | undefined; slice?: boolean | undefined; indexOf?: boolean | undefined; lastIndexOf?: boolean | undefined; every?: boolean | undefined; some?: boolean | undefined; forEach?: boolean | undefined; map?: boolean | undefined; filter?: boolean | undefined; reduce?: boolean | undefined; reduceRight?: boolean | undefined; find?: boolean | undefined; findIndex?: boolean | undefined; entries?: boolean | undefined; keys?: boolean | undefined; values?: boolean | undefined; includes?: boolean | undefined; flatMap?: boolean | undefined; flat?: boolean | undefined; at?: boolean | undefined; findLast?: boolean | undefined; findLastIndex?: boolean | undefined; toReversed?: boolean | undefined; toSorted?: boolean | undefined; toSpliced?: boolean | undefined; with?: boolean | undefined; [Symbol.iterator]?: boolean | undefined; readonly [Symbol.unscopables]?: boolean | undefined; }",
 				"optional": false
 			},
@@ -8601,7 +8601,7 @@
 		"kind": "type",
 		"type": "ToolClarificationCode",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -8842,11 +8842,11 @@
 		"kind": "type",
 		"type": "ToolDefinitionRegistry",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => ArrayIterator<QuestlogToolDefinition<never, ToolResult<unknown> | Promise<ToolResult<unknown>>>>",
 				"optional": false
 			},
-			"__@unscopables@990": {
+			"__@unscopables@992": {
 				"type": "{ readonly [x: number]: boolean | undefined; readonly length?: boolean | undefined; toString?: boolean | undefined; toLocaleString?: boolean | undefined; concat?: boolean | undefined; join?: boolean | undefined; slice?: boolean | undefined; indexOf?: boolean | undefined; lastIndexOf?: boolean | undefined; every?: boolean | undefined; some?: boolean | undefined; forEach?: boolean | undefined; map?: boolean | undefined; filter?: boolean | undefined; reduce?: boolean | undefined; reduceRight?: boolean | undefined; find?: boolean | undefined; findIndex?: boolean | undefined; entries?: boolean | undefined; keys?: boolean | undefined; values?: boolean | undefined; includes?: boolean | undefined; flatMap?: boolean | undefined; flat?: boolean | undefined; at?: boolean | undefined; findLast?: boolean | undefined; findLastIndex?: boolean | undefined; toReversed?: boolean | undefined; toSorted?: boolean | undefined; toSpliced?: boolean | undefined; with?: boolean | undefined; [Symbol.iterator]?: boolean | undefined; readonly [Symbol.unscopables]?: boolean | undefined; }",
 				"optional": false
 			},
@@ -8981,7 +8981,7 @@
 		"kind": "type",
 		"type": "ToolEntityKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -9227,7 +9227,7 @@
 		"kind": "type",
 		"type": "ToolErrorCode",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -9442,7 +9442,7 @@
 		"kind": "type",
 		"type": "ToolErrorKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -9871,7 +9871,7 @@
 		"kind": "type",
 		"type": "ToolNextStepHintKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -10099,7 +10099,7 @@
 		"kind": "type",
 		"type": "ToolOutcomeKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -10314,7 +10314,7 @@
 		"kind": "type",
 		"type": "string",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -10679,6 +10679,82 @@
 		"kind": "value",
 		"type": "<TInput, TResult extends ToolResult<unknown> | Promise<ToolResult<unknown>>>(definition: QuestlogToolDefinition<TInput, TResult>) => QuestlogToolDefinition<TInput, TResult>"
 	},
+	".:public.tools.DueInput": {
+		"kind": "type",
+		"type": "DueInput",
+		"members": {
+			"claim": {
+				"type": "string | undefined",
+				"optional": true
+			},
+			"limit": {
+				"type": "number | undefined",
+				"optional": true
+			},
+			"release": {
+				"type": "string | undefined",
+				"optional": true
+			},
+			"tags": {
+				"type": "string[] | undefined",
+				"optional": true
+			},
+			"within": {
+				"type": "string | undefined",
+				"optional": true
+			}
+		},
+		"definition": "type index_DueInput = DueInput;",
+		"references": {
+			"DueInput": ".:public.DueInput"
+		}
+	},
+	".:public.tools.DueItem": {
+		"kind": "type",
+		"type": "DueItem",
+		"members": {
+			"dueAt": {
+				"type": "number",
+				"optional": false
+			},
+			"key": {
+				"type": "string",
+				"optional": false
+			},
+			"kind": {
+				"type": "\"quest\" | \"occurrence\"",
+				"optional": false
+			},
+			"occurrenceAt": {
+				"type": "number | undefined",
+				"optional": true
+			},
+			"overdue": {
+				"type": "boolean",
+				"optional": false
+			},
+			"questId": {
+				"type": "number | undefined",
+				"optional": true
+			},
+			"repeatableId": {
+				"type": "number | undefined",
+				"optional": true
+			},
+			"tags": {
+				"type": "string[]",
+				"optional": false
+			},
+			"title": {
+				"type": "string",
+				"optional": false
+			}
+		},
+		"definition": "type index_DueItem = DueItem;",
+		"references": {
+			"DueItem": ".:public.DueItem"
+		}
+	},
 	".:public.tools.dueTool": {
 		"kind": "value",
 		"type": "QuestlogToolDefinition<DueInput, ToolFailure | ToolSuccess<{ items: DueItem[]; hasMore: boolean; released?: boolean; }>>"
@@ -10847,7 +10923,7 @@
 		"kind": "type",
 		"type": "JsonSchemaType",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -11833,7 +11909,7 @@
 		"kind": "type",
 		"type": "ReviewQuestlogToolView",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -12621,7 +12697,7 @@
 		"kind": "type",
 		"type": "ToolClarificationCode",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -12865,11 +12941,11 @@
 		"kind": "type",
 		"type": "ToolDefinitionRegistry",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => ArrayIterator<QuestlogToolDefinition<never, ToolResult<unknown> | Promise<ToolResult<unknown>>>>",
 				"optional": false
 			},
-			"__@unscopables@990": {
+			"__@unscopables@992": {
 				"type": "{ readonly [x: number]: boolean | undefined; readonly length?: boolean | undefined; toString?: boolean | undefined; toLocaleString?: boolean | undefined; concat?: boolean | undefined; join?: boolean | undefined; slice?: boolean | undefined; indexOf?: boolean | undefined; lastIndexOf?: boolean | undefined; every?: boolean | undefined; some?: boolean | undefined; forEach?: boolean | undefined; map?: boolean | undefined; filter?: boolean | undefined; reduce?: boolean | undefined; reduceRight?: boolean | undefined; find?: boolean | undefined; findIndex?: boolean | undefined; entries?: boolean | undefined; keys?: boolean | undefined; values?: boolean | undefined; includes?: boolean | undefined; flatMap?: boolean | undefined; flat?: boolean | undefined; at?: boolean | undefined; findLast?: boolean | undefined; findLastIndex?: boolean | undefined; toReversed?: boolean | undefined; toSorted?: boolean | undefined; toSpliced?: boolean | undefined; with?: boolean | undefined; [Symbol.iterator]?: boolean | undefined; readonly [Symbol.unscopables]?: boolean | undefined; }",
 				"optional": false
 			},
@@ -13003,7 +13079,7 @@
 		"kind": "type",
 		"type": "ToolEntityKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -13251,7 +13327,7 @@
 		"kind": "type",
 		"type": "ToolErrorCode",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -13469,7 +13545,7 @@
 		"kind": "type",
 		"type": "ToolErrorKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -13890,7 +13966,7 @@
 		"kind": "type",
 		"type": "ToolNextStepHintKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -14112,7 +14188,7 @@
 		"kind": "type",
 		"type": "ToolOutcomeKind",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -14330,7 +14406,7 @@
 		"kind": "type",
 		"type": "string",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -14609,7 +14685,7 @@
 		"kind": "type",
 		"type": "ToolSideEffects",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -14896,7 +14972,7 @@
 		"kind": "type",
 		"type": "ToolWarningCode",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -15114,7 +15190,7 @@
 		"kind": "type",
 		"type": "ToolSideEffects",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},
@@ -15411,7 +15487,7 @@
 		"kind": "type",
 		"type": "ToolWarningCode",
 		"members": {
-			"__@iterator@988": {
+			"__@iterator@990": {
 				"type": "() => StringIterator<string>",
 				"optional": false
 			},

@@ -64,3 +64,20 @@ test('an id that no database has is an answer, not an exception', () => {
 	const input = { view: 'quests.open', filters: { questlineId: 1e18 } };
 	equal((tool?.handler(database(), wrong(input)) as { ok: boolean }).ok, false);
 });
+
+test('the label of a database on Windows is the name of its file', (t) => {
+	const db = database();
+	const path = String.raw`C:\Users\bob\work.v2.db`;
+	const prepare = db.prepare.bind(db);
+	t.mock.method(db, 'prepare', (sql: string) =>
+		prepare(sql.includes('database_list') ? `SELECT '${path}' AS file` : sql),
+	);
+	const platform = Object.getOwnPropertyDescriptor(process, 'platform') as PropertyDescriptor;
+	t.after(() => Object.defineProperty(process, 'platform', platform));
+	Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+	equal(hooks.hookLabel(db), 'work.v2');
+	Object.defineProperty(process, 'platform', { ...platform, value: 'linux' });
+	equal(hooks.hookLabel(db), String.raw`C:\Users\bob\work.v2`);
+});
+
+export type Named = [tools.DueInput, tools.DueItem];

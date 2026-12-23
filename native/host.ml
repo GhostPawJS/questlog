@@ -6,22 +6,21 @@ external isatty : int -> bool = "questlog_isatty" [@@noalloc]
 external real_path : string -> string = "questlog_realpath"
 external user_home : unit -> string = "questlog_user_home"
 
-(** Inode and change time; empty when the file is gone. *)
 external fingerprint : string -> string = "questlog_fingerprint"
+(** Inode and change time; empty when the file is gone. *)
 
 external kind : string -> int = "questlog_file_kind" [@@noalloc]
 external mkdir : string -> string = "questlog_mkdir"
 external create_private : string -> unit = "questlog_create_private"
 
-(** Writes everything, waiting for a slow reader; answers the system's complaint or "". *)
 external write : int -> string -> string = "questlog_write"
+(** Writes everything, waiting for a slow reader; answers the system's complaint or "". *)
 
-(** Waits for input and fills the start of the buffer; 0 at the end. *)
 external read : int -> bytes -> int = "questlog_read"
+(** Waits for input and fills the start of the buffer; 0 at the end. *)
 
 (* The stubs raise errors that this module registers. *)
 let _ : exn -> string = Fault.message
-
 let build = { variant = "binary"; target = Target.name }
 let env name = Option.map Unicode.of_bytes (Sys.getenv_opt name)
 let argv () = List.map Unicode.of_bytes (List.tl (Array.to_list Sys.argv))
@@ -58,7 +57,6 @@ let finish code =
     if code = 0 then 1 else code)
 
 let stdin_is_tty () = isatty 0
-
 let chunk = Bytes.create 65536
 let start = ref 0
 let stop = ref 0
@@ -94,7 +92,10 @@ let read_line () =
 
 let read_file path =
   if kind path = 2 then None
-  else match In_channel.with_open_bin path In_channel.input_all with text -> Some (Unicode.of_bytes text) | exception _ -> None
+  else
+    match In_channel.with_open_bin path In_channel.input_all with
+    | text -> Some (Unicode.of_bytes text)
+    | exception _ -> None
 
 (* {1 Paths} *)
 
@@ -109,7 +110,9 @@ let normalize path =
         | _ :: rest -> rest)
     | part -> part :: parts
   in
-  let joined = String.concat "/" (List.rev (List.fold_left add [] (String.split_on_char '/' path))) in
+  let joined =
+    String.concat "/" (List.rev (List.fold_left add [] (String.split_on_char '/' path)))
+  in
   if absolute then "/" ^ joined else if joined = "" then "." else joined
 
 let home () = match env "HOME" with Some home -> home | None -> user_home ()
@@ -117,6 +120,8 @@ let join base path = normalize (if base = "" then path else base ^ "/" ^ path)
 
 let absolute path =
   normalize (if String.starts_with ~prefix:"/" path then path else Sys.getcwd () ^ "/" ^ path)
+
+let is_windows () = false
 
 let dirname path =
   let rec trim at = if at > 1 && path.[at - 1] = '/' then trim (at - 1) else at in
@@ -129,7 +134,9 @@ let dirname path =
 (** Creates missing directories privately; returns the system's error code on failure. *)
 let rec make_directory path =
   (* Whatever went wrong, another process may have created it meanwhile. *)
-  let attempt () = match mkdir path with "" -> None | _ when kind path = 2 -> None | code -> Some code in
+  let attempt () =
+    match mkdir path with "" -> None | _ when kind path = 2 -> None | code -> Some code
+  in
   match attempt () with
   | Some "ENOENT" when dirname path <> path -> (
       match make_directory (dirname path) with None -> attempt () | failure -> failure)
