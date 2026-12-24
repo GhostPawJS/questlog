@@ -50,6 +50,12 @@ let no_value : param = [%mel.raw "null"]
 let of_text_opt = function Some value -> of_text value | None -> no_value
 let of_int_opt = function Some value -> of_int value | None -> no_value
 let of_real_opt = function Some value -> of_real value | None -> no_value
+
+(** A number for a column of real numbers, which takes any: as text if {!run} would refuse it. *)
+let of_amount = function
+  | Some value when Exact.is_lost value -> of_text (Num.to_string value)
+  | value -> of_real_opt value
+
 let of_bool value = of_int (if value then 1 else 0)
 let col index _name : col = index
 
@@ -161,9 +167,15 @@ let all db sql params read =
 let iter db sql params visit =
   Array.iter (fun row -> visit (values row)) (with_statement db sql params rows)
 
-let run db sql params = ignore (with_statement db sql params execute)
-let insert db sql params = to_number (last_rowid (with_statement db sql params execute))
-let change db sql params = to_number (changes (with_statement db sql params execute))
+let number_of : param -> float = [%mel.raw "value => typeof value === 'number' ? value : 0"]
+
+let write db sql params =
+  List.iter (fun value -> Exact.demand (number_of value)) params;
+  with_statement db sql params execute
+
+let run db sql params = ignore (write db sql params)
+let insert db sql params = to_number (last_rowid (write db sql params))
+let change db sql params = to_number (changes (write db sql params))
 
 (* {1 Transactions} *)
 

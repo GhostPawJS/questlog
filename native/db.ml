@@ -97,6 +97,12 @@ let of_text value = Text value
 let of_text_opt = function Some value -> Text value | None -> Null
 let of_int_opt = function Some value -> Integer value | None -> Null
 let of_real_opt = function Some value -> Real value | None -> Null
+
+(** A number for a column of real numbers, which takes any: as text if {!run} would refuse it. *)
+let of_amount = function
+  | Some value when Exact.is_lost value -> Text (Num.to_string value)
+  | value -> of_real_opt value
+
 let of_bool value = Integer (Bool.to_int value)
 let col index _name : col = index
 let int_opt row col = if is_null row col then None else Some (int row col)
@@ -168,7 +174,9 @@ let iter db sql params visit =
         visit row
       done)
 
-let run db sql params = with_statement db sql params (fun row -> ignore (step row))
+let run db sql params =
+  List.iter (function Real value -> Exact.demand value | _ -> ()) params;
+  with_statement db sql params (fun row -> ignore (step row))
 
 let insert db sql params =
   run db sql params;

@@ -36,6 +36,7 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 - A search that contains a zero byte finds what the words around it match instead of failing.
 - Following a repeatable quest beyond the year 9999, for example up to a time in microseconds, is refused instead of creating quests without end.
 - The FTS query `*` is answered as an invalid query instead of an internal error.
+- A time or effort beyond 2^53 is refused before it is written. 0.15.0 often stored it and could not read that table afterwards.
 - A day that a time zone skipped no longer yields two occurrences at the same instant.
 
 ## [0.15.0] - 2026-12-22

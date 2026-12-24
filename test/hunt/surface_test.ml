@@ -145,10 +145,12 @@ let%prop "tools answer everything [budget 10s: 4,000 calls, each between two loo
               Hunt.Unit.check
                 (print_request request ^ " answers " ^ Json.print json)
                 (not is_system);
-              is_result json
-              && Json.parse (Json.print json) = Json.parse (Json.print_pretty json)
-              && Unicode.well_formed (Readable.show json) = Readable.show json
-              && ((Tool.is_ok result && not tool.read_only) || Model_test.stored db = before))
+              let demand what = Hunt.Unit.check (print_request request ^ " answers " ^ Json.print json ^ ": " ^ what) in
+              demand "a result" (is_result json);
+              demand "the same when indented" (Json.parse (Json.print json) = Json.parse (Json.print_pretty json));
+              demand "well-formed text" (Unicode.well_formed (Readable.show json) = Readable.show json);
+              demand "nothing changed" ((Tool.is_ok result && not tool.read_only) || Model_test.stored db = before);
+              true)
             requests
           && Model_test.is_sound db))
 

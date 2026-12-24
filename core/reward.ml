@@ -63,7 +63,7 @@ let values draft =
     Db.of_text kind;
     Db.of_text name;
     Db.of_text_opt (Check.optional draft.new_description);
-    Db.of_real_opt quantity;
+    Db.of_amount quantity;
   ]
 
 let table = function Tag.Quest -> "quest_rewards" | Repeatable -> "repeatable_quest_rewards"

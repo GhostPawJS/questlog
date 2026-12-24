@@ -360,3 +360,15 @@ test('a search answers bad syntax, and hands on any other error as it is', () =>
 	db.close();
 	throws(() => search('tea'), { name: 'Error', message: 'database is not open' });
 });
+
+test('numbers that could not be read back are not written, but amounts may be large', () => {
+	const db = database();
+	const before = stored(db);
+	const huge = 1e16;
+	throws(() => write.logQuestEffort(db, 1, huge, NOW), /too large/);
+	throws(() => write.tagQuest(db, 1, ['late'], huge), /too large/);
+	throws(() => write.captureRumor(db, { title: 'Late', now: huge }), /too large/);
+	deepEqual(stored(db), before);
+	const reward = write.addQuestReward(db, 1, { kind: 'xp', name: 'Points', quantity: huge });
+	equal(reward.quantity, huge);
+});
