@@ -219,3 +219,30 @@ test('numbers beyond 32 bits are neither cut nor added up wrongly', async (t) =>
 	assert.equal((await list('--limit', '1', '--offset', '1')).hasMore, true);
 	assert.equal((await list('--offset', String(2 ** 40))).items.length, 0);
 });
+
+test(
+	'closed standard streams do not end up in the database',
+	{ skip: process.platform === 'win32' },
+	(t) => {
+		const { path } = cliFixture(t);
+		const [command, ...prefix] = program;
+		for (const closed of ['1>&-', '2>&-', '0<&- 1>&- 2>&-']) {
+			const line = `"$0" "$@" ${closed}`;
+			const { status } = spawnSync('sh', [
+				'-c',
+				line,
+				command as string,
+				...prefix,
+				'--db',
+				path,
+				'add',
+				'Tea',
+			]);
+			assert.equal(status, 0, closed);
+		}
+		const db = new DatabaseSync(path);
+		assert.equal(db.prepare('PRAGMA integrity_check').get()?.integrity_check, 'ok');
+		assert.equal(db.prepare('SELECT count(*) AS n FROM quests').get()?.n, 3);
+		db.close();
+	},
+);

@@ -21,6 +21,7 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 - The native binaries send webhooks through libcurl and, like the npm package, use no proxy. They take a final answer that follows an interim one, such as `100 Continue`. They also accept answers with bare line feeds or very long headers. In host names outside ASCII they only fold case and full-width letters, and they do not check names that begin with `xn--`.
 - An empty `TZ` counts as none instead of failing.
 - The bare `*ToolHandler` functions of tools that write answer an unknown action or target kind with an error. Whole numbers beyond 2^53 are refused as ids instead of not being found.
+- The native binaries follow a rule in `TZ`, such as `EST5EDT,M3.2.0,M11.1.0`, for the times they print.
 - Where the native binaries order names by the alphabet, as in `list --count-by tag`, symbols, emoji and some scripts come after the letters.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 

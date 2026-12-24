@@ -74,25 +74,24 @@ let check ~view ~counts filters =
     | _ -> None
 
 let quests db view input filters ~now =
-  let view : Detail.view =
-    match view with
-    | "quests.active" -> Active
-    | "quests.in_progress" -> In_progress
-    | "quests.available" -> Available
-    | "quests.blocked" -> Blocked
-    | "quests.deferred" -> Deferred
-    | "quests.due_soon" -> Due_within (now +. (7. *. Calendar.day_ms))
-    | "quests.overdue" -> Overdue
-    | "quests.scheduled_now" -> Scheduled (now, now +. 1.)
-    | "quests.missed_scheduled" -> Missed
-    | "quests.resolved" -> Resolved
-    | "quests.scheduled_for_day" ->
-        let day = Decode.time (Json.get input "filters") "dayAt" ~default:now in
-        let start = float_of_int (Calendar.day_of day) *. Calendar.day_ms in
-        Scheduled (start, start +. Calendar.day_ms)
-    | _ -> Open
-  in
-  Detail.list db view filters ~now
+  let show (view : Detail.view) = Detail.list db view filters ~now in
+  match view with
+  | "quests.active" -> show Active
+  | "quests.in_progress" -> show In_progress
+  | "quests.available" -> show Available
+  | "quests.blocked" -> show Blocked
+  | "quests.deferred" -> show Deferred
+  | "quests.due_soon" -> show (Due_within (now +. (7. *. Calendar.day_ms)))
+  | "quests.overdue" -> show Overdue
+  | "quests.scheduled_now" -> show (Scheduled (now, now +. 1.))
+  | "quests.missed_scheduled" -> show Missed
+  | "quests.resolved" -> show Resolved
+  | "quests.scheduled_for_day" ->
+      let day = Decode.time (Json.get input "filters") "dayAt" ~default:now in
+      let start = float_of_int (Calendar.day_of day) *. Calendar.day_ms in
+      show (Scheduled (start, start +. Calendar.day_ms))
+  | "quests.open" | "quests.duplicates" -> show Open
+  | _ -> []
 
 let review db view input ~now =
   let filters = Json.get input "filters" in

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hooks, write } from '@ghostpaw/questlog';
+import { hooks, read, write } from '@ghostpaw/questlog';
 import { selectDue } from '../support/core.ts';
 import { createInitializedQuestlogDb } from '../support/db.ts';
 
@@ -40,5 +40,15 @@ test('occurrences at fractions of a millisecond are claimed once', async () => {
 		assert.equal(hasMore, keys.size < 9);
 	}
 	assert.equal(keys.size, 9);
+	db.close();
+});
+
+test('monthly occurrences after the first one are whole milliseconds', async () => {
+	const db = await createInitializedQuestlogDb();
+	const template = { title: 'Rent', objective: 'pay', rrule: 'FREQ=MONTHLY;COUNT=2' };
+	const anchorAt = Date.UTC(2026, 0, 31) + 0.5;
+	write.createRepeatableQuest(db, { ...template, anchorAt });
+	const moments = read.listDueRepeatableQuestAnchors(db, now).map(({ anchorAt }) => anchorAt);
+	assert.deepEqual(moments, [anchorAt, Date.UTC(2026, 2, 3)]);
 	db.close();
 });

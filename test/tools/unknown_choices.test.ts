@@ -44,3 +44,11 @@ test('bare handlers refuse a time zone that is no text', async () => {
 	}
 	db.close();
 });
+
+test('the bare review handler shows nothing for an unknown view', async () => {
+	const db = await createInitializedQuestlogDb();
+	write.createQuest(db, { title: 'Tea', objective: 'brew' });
+	const { summary } = tools.reviewQuestlogToolHandler(db, { view: 'odd' } as never);
+	assert.equal(summary, 'No items are currently in the `odd` view.');
+	db.close();
+});

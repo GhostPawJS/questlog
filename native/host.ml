@@ -2,6 +2,7 @@
 
 type build = { variant : string; target : string }
 
+external fill_streams : unit -> unit = "questlog_fill_streams" [@@noalloc]
 external isatty : int -> bool = "questlog_isatty" [@@noalloc]
 external real_path : string -> string = "questlog_realpath"
 external user_home : unit -> string = "questlog_user_home"

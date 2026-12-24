@@ -257,7 +257,6 @@ let%test_unit "a file is created, read without a trace, and written atomically" 
   let db = open_ path in
   close db;
   fails any (fun () -> Quest.list db All);
-  fails any (fun () -> close db);
   Sys.remove path;
   Sys.rmdir (Filename.dirname path);
   Sys.rmdir folder
@@ -540,3 +539,47 @@ let%test_unit "a clock may have fractions of milliseconds" =
       ignore (Rumor.capture db ~now "Milk is out");
       let events () = List.length (Hook.tick db ()).events in
       check "found once" (events () = 1 && events () = 0 && events () = 0))
+
+let%test_unit "a database may be closed twice, also within with_open" =
+  let db = open_ ":memory:" in
+  close db;
+  close db;
+  with_open ":memory:" close;
+  fails (function Error _ -> true | _ -> false) (fun () -> ignore (Rumor.list db))
+
+let%test_unit "a timeout during a rollback is not lost [budget 5s: hundreds of rollbacks]" =
+  with_open ":memory:" (fun db ->
+      let was_raised = ref false and hit = ref 0 and lost = ref 0 in
+      let raise_timeout _ =
+        was_raised := true;
+        raise Timeout
+      in
+      let arm after =
+        ignore
+          (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }
+            : Unix.interval_timer_status)
+      in
+      let write after () =
+        for n = 1 to 100 do
+          ignore (Rumor.capture db (Printf.sprintf "Milk %d is out" n))
+        done;
+        arm after;
+        raise Exit
+      in
+      let before = Sys.signal Sys.sigalrm (Signal_handle raise_timeout) in
+      Fun.protect
+        ~finally:(fun () -> Sys.set_signal Sys.sigalrm before)
+        (fun () ->
+          for n = 1 to 400 do
+            was_raised := false;
+            (* Whatever is still to come arrives during the second [try]. *)
+            try
+              (try transaction db (write (0.000001 *. float_of_int (1 + (n mod 100)))) with
+              | Timeout -> incr hit
+              | Exit -> if !was_raised then incr lost);
+              arm 0.
+            with Timeout -> ()
+          done);
+      check "some hit" (!hit > 0);
+      check (Printf.sprintf "%d of %d lost" !lost (!hit + !lost)) (!lost = 0);
+      check "all undone" (Rumor.list db = []))

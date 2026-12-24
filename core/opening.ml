@@ -16,14 +16,14 @@ let c_version = Db.col 0 "schema_version"
 let schema_version db =
   Option.value ~default:0 (Db.one db "PRAGMA schema_version" [] (fun row -> Db.int row c_version))
 
+let close db = if Db.is_open db then Db.close db
+
 let closing db run =
   match run db with
   | value ->
-      if Db.is_open db then Db.close db;
+      close db;
       value
-  | exception error ->
-      (try Db.close db with _ -> ());
-      Fault.rethrow error
+  | exception error -> Fault.rethrow (Nesting.insist 100 (fun () -> close db) error)
 
 (* {1 Reading} *)
 
@@ -175,9 +175,7 @@ let create path =
           { before; after = schema_version db })
   with
   | upgrade -> (db, upgrade)
-  | exception error ->
-      (try Db.close db with _ -> ());
-      Fault.rethrow error
+  | exception error -> Fault.rethrow (Nesting.insist 100 (fun () -> close db) error)
 
 (** Like {!create}, and tells the user about an upgrade. *)
 let open_write path =

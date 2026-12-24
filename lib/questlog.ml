@@ -16,7 +16,7 @@ let refusing run =
   | exception Opening.Refused { message; _ } -> raise (Error message)
 
 let open_ path = refusing (fun () -> fst (Opening.create path))
-let close = Db.close
+let close = Opening.close
 let with_open path run = Opening.closing (open_ path) run
 
 let with_snapshot path run =

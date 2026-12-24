@@ -29,7 +29,7 @@ val open_ : string -> db
     folder; brings the schema of an older one up to date. [":memory:"] is a private database. *)
 
 val close : db -> unit
-(** Every later use of the connection raises {!Error}, another [close] as well. *)
+(** Every later use of the connection raises {!Error}, except that closing it again does nothing. *)
 
 val with_open : string -> (db -> 'a) -> 'a
 (** Closes the database whatever happens. *)

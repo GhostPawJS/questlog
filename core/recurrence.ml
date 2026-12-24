@@ -68,8 +68,10 @@ let parse text =
 
 let week_ms = 7. *. Calendar.day_ms
 
-(** The same day and time some months later. Days that a month lacks run over into the next one. *)
+(** The same day and time some months later, in whole milliseconds. Days that a month lacks run over
+    into the next one. *)
 let add_months time months =
+  let time = Num.trunc time in
   let year, month, day = Calendar.date (Calendar.day_of time) in
   let months = Num.trunc (float_of_int (month - 1) +. months) in
   (* No month beyond is a valid date. *)
