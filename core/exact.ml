@@ -3,7 +3,7 @@
 
 let is_lost value =
   let size = Float.abs value in
-  size > 9007199254740991. && size <= 9223372036854775807.
+  size > 9007199254740991. && size < 9223372036854775808.
 
 let demand value =
   if is_lost value then

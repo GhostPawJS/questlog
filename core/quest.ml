@@ -112,7 +112,7 @@ let start db id ~now =
 
 let log_effort db id seconds ~now =
   if seconds <= 0. then Fault.other "Quest effort increment must be greater than zero.";
-  ignore (get db id);
+  Exact.demand ((get db id).effort_seconds +. seconds);
   assign db id "effort_seconds = effort_seconds + ?" [ Db.of_real seconds ] ~now;
   get db id
 

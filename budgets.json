@@ -17,12 +17,12 @@
 			"gzipBytes": 56256
 		},
 		"cli": {
-			"minBytes": 288576,
+			"minBytes": 288640,
 			"gzipBytes": 87040
 		},
 		"mcp-server": {
-			"minBytes": 194368,
-			"gzipBytes": 55680
+			"minBytes": 194432,
+			"gzipBytes": 55744
 		}
 	},
 	"startup": {
