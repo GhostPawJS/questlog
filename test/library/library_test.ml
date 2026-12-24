@@ -222,6 +222,24 @@ let%test_unit "tools answer in JSON" =
       fails (refused "Unknown tool: brew_tea") (fun () -> call "brew_tea" "{}");
       fails (function Error _ -> true | _ -> false) (fun () -> call "search_questlog" "{"))
 
+let%test_unit "tools keep what they have if they are given no list" =
+  with_db (fun db ->
+      let kept = quest db "Milk" and other = quest db "Tea" in
+      add_unlock db ~from_quest:kept.id ~to_quest:other.id ();
+      let refuses name input = check input (Result.is_error (call_tool db ~name input)) in
+      refuses "manage_repeatable"
+        {|{"action":"create","repeatableQuest":{"title":"T","objective":"O","rrule":"FREQ=DAILY","anchorAt":1800000000000,"tags":"work"}}|};
+      refuses "manage_repeatable"
+        {|{"action":"create","repeatableQuest":{"title":"T","objective":"O","rrule":"FREQ=DAILY","anchorAt":1800000000000,"rewards":"work"}}|};
+      refuses "organize_work" {|{"action":"replace_unlocks","toQuestId":2,"fromQuestIds":"1"}|};
+      refuses "organize_work" {|{"action":"replace_unlocks","toQuestId":2,"fromQuestIds":false}|};
+      refuses "run_quest"
+        {|{"action":"abandon_and_spawn_followups","questId":1,"followups":{"title":"T","objective":"O"}}|};
+      check "nothing was written"
+        (Repeatable.list db = []
+        && blockers db other.id = [ kept.id ]
+        && (Quest.get db kept.id).quest.resolved_at = None))
+
 let%test_unit "what cannot be done raises what the interface says" =
   with_db (fun db ->
       fails (refused "Quest title must not be empty.") (fun () -> quest db "  ");

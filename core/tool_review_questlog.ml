@@ -41,6 +41,8 @@ let schema =
     ]
     ~required:[ "view" ] ~about:"Review one questlog surface." ()
 
+let count_by input = match Decode.text input "countBy" with Some "" -> None | by -> by
+
 let check ~view ~counts filters =
   let has name = not (Json.is_nullish (Json.get filters name)) in
   let has_day = has "dayAt" in
@@ -95,7 +97,7 @@ let quests db view input filters ~now =
 
 let review db view input ~now =
   let filters = Json.get input "filters" in
-  let count_by = Decode.text input "countBy" in
+  let count_by = count_by input in
   let items, extra =
     match view with
     | "rumors" -> (List.map Tool.rumor_item (Rumor.list db), [])
@@ -139,7 +141,7 @@ let run db input =
   let view = Json.to_text (Json.get input "view") and filters = Json.get input "filters" in
   Tool.guard ~summary:("Could not review `" ^ view ^ "`.") @@ fun () ->
   let now = Decode.now input in
-  match check ~view ~counts:(Option.is_some (Decode.text input "countBy")) filters with
+  match check ~view ~counts:(Option.is_some (count_by input)) filters with
   | Some answer -> answer
   | None when view = "deliveries" ->
       let deliveries = Delivery.list db ~all:false ~quest_id:None in

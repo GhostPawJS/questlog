@@ -110,7 +110,9 @@ let run db input =
               "Removed an unlock prerequisite from quest " ".")
       | _ ->
           let current = quest () in
-          let wanted = List.map Json.to_int (Json.items (Json.get input "fromQuestIds")) in
+          let wanted =
+            Decode.(whole_list (to_id "id") "fromQuestIds" (Json.get input "fromQuestIds"))
+          in
           let next = List.sort_uniq Int.compare wanted in
           if List.sort Int.compare current.unlocked_by = next then
             of_quest no_op action current [] "Quest " " already has that blocker set."

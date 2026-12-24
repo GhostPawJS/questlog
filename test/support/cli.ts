@@ -11,6 +11,10 @@ import { resolve as absolute, join } from 'node:path';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+// The settings of whoever runs the tests must neither change them nor lead them to real data.
+for (const name of Object.keys(process.env))
+	if (name.startsWith('GHOSTPAW_')) delete process.env[name];
+
 const at = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const path = process.env.QUESTLOG_CLI
 	? absolute(process.env.QUESTLOG_CLI)

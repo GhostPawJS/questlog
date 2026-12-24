@@ -87,16 +87,14 @@ let start db input (current : Detail.t) ~now =
         ~next:(List.map next blockers)
 
 let abandon_for db input (current : Detail.t) ~action ~outcome ~at ~now =
-  match Json.items (Json.get input "followups") with
+  match Decode.list Decode.followup input "followups" with
   | [] ->
       Tool.refuse "Follow-up quests are required for this action."
         "Provide at least one follow-up quest, or use the plain abandon action instead."
         ~entities:[ Tool.quest_ref current ]
   | followups ->
       let id = current.quest.id in
-      let _, created =
-        Work.abandon_for db id outcome (List.map Decode.followup followups) ~now:at
-      in
+      let _, created = Work.abandon_for db id outcome followups ~now:at in
       let details =
         Detail.many db (id :: List.map (fun (quest : Quest.t) -> quest.id) created) ~now
       in

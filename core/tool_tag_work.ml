@@ -46,7 +46,10 @@ let run db input =
           ~entities
       else (
         (match owner with Quest -> Check.quest db id | Repeatable -> Check.repeatable db id);
-        let names = List.filter (( <> ) "") (List.map Text.trim (Decode.texts input "tagNames")) in
+        let names =
+          List.filter (( <> ) "")
+            (List.map Text.trim (Decode.needed_list (Decode.to_text "tagNames") input "tagNames"))
+        in
         let current = List.map plain (Tag.sorted db owner id) in
         let wanted = List.map plain names in
         let is_current name = List.mem name current and is_wanted name = List.mem name wanted in

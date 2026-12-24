@@ -84,7 +84,7 @@ let run db input =
             Tool.success "Claimed quest reward." (with_reward reward)
               ~entities:[ Tool.reward_ref reward ]
       | _ ->
-          Reward.set_templates db id (Decode.list Decode.reward input "rewards") ~now;
+          Reward.set_templates db id (Decode.needed_list Decode.reward input "rewards") ~now;
           Tool.success "Replaced repeatable quest future reward templates." data
             ~entities:[ Tool.id_ref "repeatable_quest" id ]
             ~warnings:

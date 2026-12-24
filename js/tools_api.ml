@@ -15,6 +15,10 @@ let handler (run : Tool.run) : handler =
   | Now run -> fun db input -> Tool.to_json (run db input)
   | Later run -> fun db input -> of_promise (Later.map Tool.to_json (run db input))
 
+let checked (tool : Tool.tool) : handler =
+  let run = handler (Tool.checked tool) in
+  fun db input -> run db (Given.data input)
+
 (** The bare handler: it reads calendar times but does not compare the input with the schema, except
     that nothing is written for an action or a kind that does not exist. *)
 let unchecked (tool : Tool.tool) : handler =
@@ -29,16 +33,16 @@ let unchecked (tool : Tool.tool) : handler =
            ^ Json.display (field input "action")
            ^ "`."))
   in
-  let run db input =
-    match if tool.read_only then [] else Json_schema.validate_choices tool.schema input with
-    | [] -> run db input
-    | problems -> refuse input (Text.concat "; " problems)
-  in
-  if not tool.calendar then run
-  else fun db input ->
-    match Moment.normalize input ~now:(Clock.now ()) with
-    | input -> run db input
+  fun db input ->
+    match
+      let input = Given.data input in
+      if tool.calendar then Moment.normalize input ~now:(Clock.now ()) else input
+    with
     | exception error -> refuse input (Fault.message error)
+    | input -> (
+        match if tool.read_only then [] else Json_schema.validate_choices tool.schema input with
+        | [] -> run db input
+        | problems -> refuse input (Text.concat "; " problems))
 
 let definition (tool : Tool.tool) =
   Json.record
@@ -60,7 +64,7 @@ let definition (tool : Tool.tool) =
              tool.inputs) );
       ("outputDescription", text tool.output);
       ("inputSchema", tool.schema.json);
-      ("handler", of_handler (handler (Tool.checked tool)));
+      ("handler", of_handler (checked tool));
     ]
 
 let manageHooksToolName = Tool_manage_hooks.tool.name

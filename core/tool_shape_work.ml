@@ -150,14 +150,15 @@ let unchanged_quest ~action (detail : Detail.t) state =
     ~entities:[ entity ]
 
 let settle db input id ~action ~now ~at =
-  let questline = Json.get input "questline" and quests = Json.items (Json.get input "quests") in
-  if Json.is_nullish questline && List.is_empty quests then
+  let questline = Json.get input "questline" and quests = Decode.list Decode.quest input "quests" in
+  let has_questline = Json.is_truthy questline in
+  if (not has_questline) && List.is_empty quests then
     Tool.clarify "How should this rumor be settled into real work?" [ "questline"; "quests" ]
   else
     let settled =
       Rumor.settle db id
-        (if Json.is_nullish questline then None else Some (Decode.questline questline))
-        (List.map Decode.quest quests)
+        (if has_questline then Some (Decode.questline questline) else None)
+        quests
         ~now:(Decode.time input "settledAt" ~default:at)
     in
     let rumor = Tool.rumor_ref settled.rumor in

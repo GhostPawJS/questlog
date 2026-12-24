@@ -24,8 +24,19 @@ let number = field to_number
 let id = field to_id
 let text = field to_text
 
+(** What is no list must not pass for an empty one: what it stands for would be lost. *)
+let to_list read name value =
+  if Json.is_array value then List.map read (Json.items value)
+  else Fault.other (name ^ ": expected a list; received " ^ Json.print value)
+
+(** An optional list, which [condition && [...]] may leave out. *)
 let list read input name =
-  Option.value (field (fun _ value -> List.map read (Json.items value)) input name) ~default:[]
+  let value = Json.get input name in
+  if Json.is_truthy value then to_list read name value else []
+
+(** A list that only [undefined] and [null] may stand for as an empty one: it replaces what there
+    is. *)
+let whole_list read name value = if Json.is_nullish value then [] else to_list read name value
 
 let texts input name = list (to_text name) input name
 let flag input name = Json.is_truthy (Json.get input name)
@@ -38,6 +49,13 @@ let needed read input name =
 let needed_text = needed to_text
 let needed_id = needed to_id
 let needed_number = needed to_number
+let needed_list read input name = to_list read name (Json.get input name)
+
+(** A field where [null] is a mistake and does not count as absent. *)
+let strict read input name =
+  match Json.get input name with
+  | value when Json.is_undefined value -> None
+  | value -> Some (read name value)
 
 (** A field to change: [None] if it is not given at all, [Some None] to clear it. *)
 let change read input name =
@@ -56,11 +74,14 @@ let reward input : Reward.draft =
     new_quantity = number input "quantity";
   }
 
+(* The check of the moment itself refuses what is none. *)
+let to_creation name value = if Json.is_null value then Float.nan else to_number name value
+
 let quest input : Work.draft =
   {
     title = needed_text input "title";
     objective = needed_text input "objective";
-    created_at = number input "createdAt";
+    created_at = strict to_creation input "createdAt";
     questline_id = id input "questlineId";
     source_rumor_id = id input "sourceRumorId";
     spawned_by_quest_id = id input "spawnedByQuestId";
@@ -146,11 +167,11 @@ let repeatable_revision input : Repeatable.revision =
 
 let due input : Due.request =
   {
-    within = text input "within";
+    within = strict to_text input "within";
     tag_names = texts input "tags";
     limit = number input "limit";
-    claim = text input "claim";
-    release = text input "release";
+    claim = strict to_text input "claim";
+    release = strict to_text input "release";
   }
 
 (** The quests to list; [null] and empty lists do not filter. *)

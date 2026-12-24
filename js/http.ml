@@ -12,17 +12,19 @@ type answer = { status : float Js.Nullable.t; error : string Js.Nullable.t }
 let post : fetch -> string -> Json.t -> string -> float -> answer Js.Promise.t =
   [%mel.raw
     {|async (fetch, url, headers, body, timeout) => {
-	let status;
+	let status, error;
 	try {
 		const signal = AbortSignal.timeout(timeout);
 		const response = await fetch(url, { method: 'POST', redirect: 'error', headers, body, signal });
 		status = response.status;
 		await response.body?.cancel();
-		return { status };
-	} catch (error) {
-		const known = ['TimeoutError', 'AbortError'].includes(error?.name);
-		return { status, error: known ? error.name : 'NetworkError' };
+	} catch (cause) {
+		const isKnown = cause instanceof Error && ['TimeoutError', 'AbortError'].includes(cause.name);
+		error = isKnown ? cause.name : 'NetworkError';
 	}
+	// What is no response at all is the caller's mistake.
+	if (!error && typeof status !== 'number') throw new TypeError('expected fetch to give a response');
+	return { status, error };
 }|}]
 
 let outcome { status; error } =

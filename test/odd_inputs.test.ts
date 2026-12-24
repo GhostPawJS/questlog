@@ -1,0 +1,218 @@
+import { deepEqual, equal, rejects, throws } from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { hooks, initQuestlogTables, read, tools, write } from '@ghostpaw/questlog';
+
+// `node test/parity/odd_inputs.mjs` compares many more of these with release 0.15.0.
+
+const odd = (value: unknown) => value as never;
+const DAY = 86_400_000;
+const NOW = 1.8e12;
+const fetch = odd(async () => {
+	throw new Error('nothing may be sent');
+});
+
+/** Quests 1 to 4, where 1 and 2 block 4 and 1 has a tag and a questline, and a rumor. */
+function database() {
+	const db = new DatabaseSync(':memory:');
+	initQuestlogTables(db);
+	const now = NOW - 10 * DAY;
+	write.createQuestline(db, { title: 'Home', now });
+	for (const title of ['Tea', 'Milk', 'Bread', 'Breakfast'])
+		write.createQuest(db, { title, objective: title, now });
+	write.moveQuestToQuestline(db, 1, 1, now);
+	write.tagQuest(db, 1, ['a'], now);
+	write.replaceUnlocks(db, 4, [1, 2], now);
+	write.captureRumor(db, { title: 'Out of jam', now });
+	write.createRepeatableQuest(db, {
+		title: 'Dishes',
+		objective: 'All',
+		rrule: 'FREQ=DAILY',
+		anchorAt: now,
+		tz: 'Europe/Berlin',
+		tags: ['a'],
+		rewards: [{ kind: 'xp', name: 'Ten' }],
+		now,
+	});
+	return db;
+}
+
+const stored = (db: DatabaseSync) => {
+	const tables = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
+	return tables.map(({ name }) => db.prepare(`SELECT * FROM "${name}"`).all());
+};
+
+/** Has all of them fail without a trace. */
+function refuses(calls: ((db: DatabaseSync) => unknown)[]) {
+	const db = database();
+	const before = stored(db);
+	for (const call of calls) {
+		throws(() => call(db), Error, String(call));
+		deepEqual(stored(db), before, String(call));
+		equal(db.isTransaction, false);
+	}
+}
+
+const quest = { title: 'Jam', objective: 'Buy' };
+const daily = { ...quest, rrule: 'FREQ=DAILY', anchorAt: NOW };
+
+test('what is no list is refused and does not pass for an empty one', () => {
+	const values = ['work', 1, true, {}, { length: 1 }];
+	refuses(
+		values.flatMap((value) => [
+			(db) => write.replaceUnlocks(db, 4, odd(value)),
+			(db) => write.tagQuest(db, 1, odd(value === 'work' ? null : value)),
+			(db) => write.untagQuest(db, 1, odd(value)),
+			(db) => write.replaceQuestTags(db, 1, odd(value)),
+			(db) => write.replaceRepeatableQuestTags(db, 1, odd(value)),
+			(db) => write.replaceRepeatableQuestRewards(db, 1, odd(value)),
+			(db) => write.abandonQuestAndSpawnFollowups(db, 1, 'Out', odd(value)),
+			(db) => write.settleRumor(db, 1, { settledAt: NOW, quests: odd(value) }),
+			(db) => write.createQuest(db, { ...quest, tags: odd(value) }),
+			(db) => write.createQuest(db, { ...quest, rewards: odd(value) }),
+			(db) => write.createRepeatableQuest(db, { ...daily, tags: odd(value) }),
+			(db) => write.createRepeatableQuest(db, { ...daily, rewards: odd(value) }),
+			(db) => read.listOpenQuests(db, { tagNames: odd(value) }),
+			(db) => read.listDueSoonQuests(db, DAY, { tagNames: odd(value) }),
+		]),
+	);
+	refuses([
+		(db) => write.abandonQuestAndSpawnFollowups(db, 1, 'Out', odd(undefined)),
+		(db) => write.abandonQuestAndSpawnFollowups(db, 1, 'Out', odd(quest)),
+		(db) => write.untagQuest(db, 1, odd(undefined)),
+		(db) => write.untagQuest(db, 1, odd(new Set(['a']))),
+		(db) => write.replaceQuestTags(db, 1, odd(null)),
+		(db) => write.replaceRepeatableQuestTags(db, 1, odd(undefined)),
+		(db) => write.replaceRepeatableQuestRewards(db, 1, odd(undefined)),
+		(db) => write.moveQuestToQuestline(db, 1, odd(undefined)),
+		(db) => write.settleRumor(db, 1, odd(undefined)),
+		(db) => write.updateRepeatableQuest(db, 1, odd(null)),
+		(db) => write.updateQuestline(db, 1, odd(null)),
+		(db) => write.planQuestTime(db, 1, odd(undefined)),
+		(db) => write.createQuest(db, { ...quest, createdAt: odd(null) }),
+		(db) => read.listOpenQuests(db, odd(null)),
+		(db) => read.searchQuestlog(db, 'tea', odd(null)),
+	]);
+});
+
+test('some lists may be any iterable, which is read once', () => {
+	const db = database();
+	write.replaceUnlocks(db, 4, odd(new Set([3])));
+	deepEqual(read.getQuestDetail(db, 4).unlockedByQuestIds, [3]);
+	let reads = 0;
+	const names = function* () {
+		reads++;
+		yield 'b';
+		// Read while nothing is being written yet.
+		equal(db.isTransaction, false);
+		yield 'c';
+	};
+	write.tagQuest(db, 1, odd({ [Symbol.iterator]: names }));
+	deepEqual(read.getQuestDetail(db, 1).tagNames, ['a', 'b', 'c']);
+	equal(reads, 1);
+	write.replaceRepeatableQuestRewards(db, 1, odd([{ kind: 'xp', name: 'Two' }].values()));
+	const [spawned] = write.spawnDueRepeatableQuests(db, NOW);
+	deepEqual(
+		read.getQuestDetail(db, spawned?.id ?? 0).rewards.map(({ name }) => name),
+		['Two'],
+	);
+	write.replaceUnlocks(db, 4, odd(undefined));
+	deepEqual(read.getQuestDetail(db, 4).unlockedByQuestIds, []);
+});
+
+test('what stands for no list or no questline still does', () => {
+	const db = database();
+	for (const none of [null, undefined, false, '', []])
+		equal(write.createQuest(db, { ...quest, tags: odd(none), rewards: odd(none) }).title, 'Jam');
+	for (const none of [null, undefined, false, 0, '']) {
+		const rumor = write.captureRumor(db, { title: 'Out of jam' });
+		const input = { settledAt: NOW, questline: odd(none), quests: [quest] };
+		const settled = write.settleRumor(db, rumor.id, input);
+		equal(settled.questline, null);
+		equal(settled.quests.length, 1);
+	}
+	equal(read.listOpenQuests(db, { tagNames: odd('') }).length > 4, true);
+});
+
+test('repeatable quests are due only up to a time that is given', () => {
+	const db = database();
+	const before = stored(db);
+	for (const now of [undefined, null, 0]) {
+		deepEqual(read.listDueRepeatableQuestAnchors(db, odd(now)), []);
+		deepEqual(write.spawnDueRepeatableQuests(db, odd(now)), []);
+	}
+	throws(() => write.spawnDueRepeatableQuests(db, odd('tomorrow')), /expected a time/);
+	deepEqual(stored(db), before);
+	equal(read.listDueRepeatableQuestAnchors(db, NOW).length, 11);
+});
+
+test('null is not the current time for those who look', () => {
+	const db = database();
+	write.planQuestTime(db, 1, { dueAt: NOW - DAY });
+	equal(read.listOverdueQuests(db, {}, NOW).length, 1);
+	equal(read.listOverdueQuests(db, {}, odd(null)).length, 0);
+	equal(read.getQuestlineDetail(db, 1, NOW).overdueQuests, 1);
+	for (const now of [null, Number.NaN])
+		equal(read.getQuestlineDetail(db, 1, odd(now)).overdueQuests, 0);
+});
+
+test('hooks do not take null for what is not asked for', async () => {
+	const db = database();
+	const url = 'https://example.org/wake';
+	throws(() => hooks.addHook(db, { url, tag: odd(null) }));
+	throws(() => hooks.addHook(db, { url, events: odd('quest.due') }));
+	deepEqual(hooks.listHooks(db), []);
+	hooks.addHook(db, { url, now: NOW - 9 * DAY });
+	const before = stored(db);
+	for (const options of [{ claim: null }, { claim: 'c', within: null }, { claim: 1 }])
+		await rejects(
+			hooks.tickQuestlog(db, odd({ now: NOW, fetch, ...options })),
+			/expected a string/,
+		);
+	await rejects(hooks.tickQuestlog(db, odd(null)));
+	throws(() => hooks.listDeliveries(db, odd(null)));
+	deepEqual(stored(db), before);
+});
+
+test('tools refuse what is no list and what is no data', () => {
+	const db = database();
+	const before = stored(db);
+	const target = { kind: 'quest', id: 1 };
+	const inputs: [string, unknown][] = [
+		['manage_repeatable', { action: 'create', repeatableQuest: { ...daily, tags: 'work' } }],
+		['manage_repeatable', { action: 'create', repeatableQuest: { ...daily, rewards: 'work' } }],
+		['organize_work', { action: 'replace_unlocks', toQuestId: 4, fromQuestIds: 'work' }],
+		['organize_work', { action: 'replace_unlocks', toQuestId: 4, fromQuestIds: false }],
+		['tag_work', { action: 'replace', target, tagNames: 'work' }],
+		['tag_work', { action: 'replace', target }],
+		['shape_work', { action: 'create_quest', quest: { ...quest, tags: 'work' } }],
+		['shape_work', { action: 'create_quest', quest: { ...quest, allDay: () => true } }],
+		['shape_work', { action: 'create_quest', quest: { ...quest, estimateSeconds: 5n } }],
+		['shape_work', { action: 'settle_rumor', rumorId: 1, quests: 'work' }],
+		['run_quest', { action: 'abandon_and_spawn_followups', questId: 1, followups: quest }],
+		['reward_work', { action: 'replace_repeatable_template', rewards: 'work', target }],
+	];
+	type Handler = (db: DatabaseSync, input: never) => unknown;
+	const bare = new Map<string, Handler>([
+		['manage_repeatable', tools.manageRepeatableToolHandler],
+		['organize_work', tools.organizeWorkToolHandler],
+		['tag_work', tools.tagWorkToolHandler],
+		['shape_work', tools.shapeWorkToolHandler],
+		['run_quest', tools.runQuestToolHandler],
+		['reward_work', tools.rewardWorkToolHandler],
+	]);
+	for (const [name, input] of inputs) {
+		const label = `${name} ${JSON.stringify(input, (_, value) => (typeof value === 'bigint' ? 'big' : value))}`;
+		const handlers = [bare.get(name), tools.getQuestlogToolByName(name)?.handler as Handler];
+		for (const handler of handlers) {
+			let isOk: boolean | undefined;
+			try {
+				isOk = (handler?.(db, odd(input)) as { ok: boolean }).ok;
+			} catch {
+				isOk = false;
+			}
+			equal(isOk, false, label);
+			deepEqual(stored(db), before, label);
+		}
+	}
+});

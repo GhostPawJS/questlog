@@ -113,18 +113,21 @@ let of_rumor db id ~is_full =
 let run db input =
   let target = Json.get input "target" in
   let kind = Json.to_text (Json.get target "kind") and id = Json.to_int (Json.get target "id") in
-  let is_full = Decode.text input "detailLevel" = Some "full" in
   Tool.guard
     ~summary:("Could not inspect " ^ kind ^ " " ^ Num.show id ^ ".")
     ~entities:[ Tool.id_ref kind id ]
     (fun () ->
       let now = Decode.now input in
+      let id = Decode.needed_id target "id" in
+      let level = Option.value (Decode.text input "detailLevel") ~default:"compact" in
+      let is_full = level = "full" in
       let entity, title, detail, related =
         match kind with
         | "quest" -> of_quest db id ~is_full ~now
         | "questline" -> of_questline db id ~is_full ~now
         | "repeatable_quest" -> of_repeatable db id ~is_full
-        | _ -> of_rumor db id ~is_full
+        | "rumor" -> of_rumor db id ~is_full
+        | _ -> Fault.other ("Unknown kind: " ^ kind)
       in
       let label = if kind = "repeatable_quest" then "repeatable quest" else kind in
       let deliveries =
@@ -140,7 +143,7 @@ let run db input =
         ([
            ("item", Json.record [ ("kind", Json.text kind); ("detail", Json.record detail) ]);
            ("related", Json.list Fun.id related);
-           ("detailLevel", Json.text (if is_full then "full" else "compact"));
+           ("detailLevel", Json.text level);
          ]
         @ deliveries)
         ~entities:[ entity ])

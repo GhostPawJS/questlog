@@ -14,8 +14,8 @@ type t = {
 }
 
 let columns =
-  "id, source_rumor_id, title, description, starts_at, due_at, created_at, updated_at, archived_at, \
-   deleted_at"
+  "id, source_rumor_id, title, description, starts_at, due_at, created_at, updated_at, \
+   archived_at, deleted_at"
 
 let c_id = Db.col 0 "id"
 let c_rumor = Db.col 1 "source_rumor_id"
@@ -46,7 +46,8 @@ let get db id =
   match
     Db.one db
       ("SELECT " ^ columns ^ " FROM questlines WHERE id = ? AND deleted_at IS NULL")
-      [ Db.of_int id ] of_row
+      [ Db.of_int id ]
+      of_row
   with
   | Some questline -> questline
   | None -> Check.missing "Questline" id
@@ -78,7 +79,6 @@ let create db draft ~now =
          Db.of_real now;
        ])
 
-(** [None] keeps what is there, [Some None] clears it. *)
 type revision = {
   title : string option;
   description : string option option;
@@ -86,6 +86,7 @@ type revision = {
   due_at : float option option;
   archived_at : float option option;
 }
+(** [None] keeps what is there, [Some None] clears it. *)
 
 let unchanged =
   { title = None; description = None; starts_at = None; due_at = None; archived_at = None }
@@ -158,17 +159,19 @@ let c_abandoned = Db.col 5 "abandoned_quests"
 let c_available = Db.col 6 "available_quests"
 let c_overdue = Db.col 7 "overdue_quests"
 
-(** Counts the quests of questlines; [which] is a condition on [q.questline_id]. The plus keeps SQLite
-    from taking the index on [deleted_at], which would have it sort all quests to group them. *)
+(** Counts the quests of questlines; [which] is a condition on [q.questline_id]. The plus keeps
+    SQLite from taking the index on [deleted_at], which would have it sort all quests to group them.
+*)
 let stats db which params ~now =
+  (* Nothing is due before a time that is none; as NULL it would leave the counts empty. *)
+  let now = if now > 0. then now else 0. in
   let counts = Tbl.create () in
   Db.iter db
     ("SELECT q.questline_id, COUNT(*) AS total_quests, SUM(q.started_at IS NULL AND q.resolved_at \
       IS NULL) AS open_quests, SUM(q.started_at IS NOT NULL AND q.resolved_at IS NULL) AS \
       in_progress_quests, SUM(q.resolved_at IS NOT NULL AND q.success = 1) AS done_quests, \
       SUM(q.resolved_at IS NOT NULL AND q.success = 0) AS abandoned_quests, SUM(q.resolved_at IS \
-      NULL AND (q.not_before_at IS NULL OR q.not_before_at <= ?) AND NOT "
-   ^ Unlock.blocks "q.id"
+      NULL AND (q.not_before_at IS NULL OR q.not_before_at <= ?) AND NOT " ^ Unlock.blocks "q.id"
    ^ ") AS available_quests, SUM(q.resolved_at IS NULL AND COALESCE(q.due_at, ql.due_at, ?) < ?) \
       AS overdue_quests FROM quests q LEFT JOIN questlines ql ON ql.id = q.questline_id AND \
       ql.deleted_at IS NULL WHERE +q.deleted_at IS NULL AND " ^ which ^ " GROUP BY q.questline_id")
