@@ -61,21 +61,40 @@ let%test_unit "a full database is an error and leaves nothing behind" =
       Hunt.Unit.check message (Text.contains message "full");
       Hunt.Unit.check "one quest" (Sample.count db "(SELECT COUNT(*) FROM quests)" = 1))
 
+let%test_unit "a timeout during a rollback is not lost, and all is undone" =
+  let exception Timeout in
+  let is_idle = ref true and was_interrupted = ref false in
+  let exec = function
+    | "BEGIN IMMEDIATE" -> is_idle := false
+    | "ROLLBACK" when not !was_interrupted ->
+        was_interrupted := true;
+        raise Timeout
+    | _ -> is_idle := true
+  in
+  match
+    Nesting.attempt ~exec
+      ~is_idle:(fun () -> !is_idle)
+      ~is_patient:false ~depth:0 ~set_depth:ignore
+      (fun () -> raise Exit)
+  with
+  | (_ : bool) | (exception Exit) -> Hunt.Unit.check "the timeout is lost" false
+  | exception Timeout -> Hunt.Unit.check "undone" !is_idle
+
 let%test_unit "after SQLite has ended a transaction, nothing more is stored" =
   Sample.with_db (fun db ->
       (* A full disk, for one, ends all of it at once. The trigger does the same. *)
       Db.exec db
         "CREATE TABLE items(x); CREATE TRIGGER full BEFORE INSERT ON items WHEN NEW.x = 2 BEGIN SELECT \
          RAISE(ROLLBACK, 'disk is full'); END";
-      let store x =
-        ignore
-          (refused (fun () ->
-               Db.transaction db (fun () ->
-                   Db.exec db (Printf.sprintf "INSERT INTO items VALUES (%d)" x))))
+      let insert x = Db.run db (Printf.sprintf "INSERT INTO items VALUES (%d)" x) [] in
+      let nested x = Db.transaction db (fun () -> insert x) in
+      let check name store =
+        let store x = ignore (refused (fun () -> store x)) in
+        let message = refused (fun () -> Db.transaction db (fun () -> List.iter store [ 1; 2; 3 ])) in
+        Hunt.Unit.check (name ^ " refused") (message <> "");
+        Hunt.Unit.check name (Sample.count db "(SELECT COUNT(*) FROM items)" = 0)
       in
-      let message = refused (fun () -> Db.transaction db (fun () -> List.iter store [ 1; 2; 3 ])) in
-      Hunt.Unit.check "refused" (message <> "");
-      Hunt.Unit.check "nothing" (Sample.count db "(SELECT COUNT(*) FROM items)" = 0))
+      check "nested" nested)
 
 let%test_unit "a damaged search index is an error, not an empty result" =
   Sample.with_db (fun db ->

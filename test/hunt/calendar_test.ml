@@ -207,7 +207,7 @@ let%prop
       && abs
            (List.length found
            - List.length (moments rule ~tz:None ~start ~until:(start +. (900. *. day))))
-         <= Int.max 1 (List.length rule.days))
+         <= Int.max 1 (List.length (List.sort_uniq Int.compare rule.days)))
 
 let%prop "going on later finds the rest" =
   forall ~count:500 ~print:print_case
