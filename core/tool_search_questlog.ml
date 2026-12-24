@@ -22,7 +22,7 @@ let schema =
 let is_syntax_error message =
   List.exists
     (Text.contains (Text.lowercase message))
-    [ "fts5"; "syntax error"; "unterminated string"; "no such column" ]
+    [ "fts5"; "syntax error"; "unterminated string"; "no such column"; "unknown special query" ]
 
 let answer input query (hits : Search.hit list) =
   let kinds = Decode.texts input "kinds" in
@@ -79,10 +79,13 @@ let run db input =
   else
     match Search.run db query ~raw ~now:(Clock.now ()) with
     | hits -> answer input query hits
-    | exception error when raw && is_syntax_error (Fault.message error) ->
-        Tool.refuse
-          ("Invalid FTS query: " ^ Json.print (Json.text query) ^ ".")
-          "Use valid FTS5 syntax or omit fts to search literal text."
+    (* Not [when]: Melange would hand on what it does not cover in a wrapper of its own. *)
+    | exception error ->
+        if raw && is_syntax_error (Fault.message error) then
+          Tool.refuse
+            ("Invalid FTS query: " ^ Json.print (Json.text query) ^ ".")
+            "Use valid FTS5 syntax or omit fts to search literal text."
+        else Fault.rethrow error
 
 let tool : Tool.tool =
   {

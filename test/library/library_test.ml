@@ -438,6 +438,8 @@ let%test_unit "a signal handler may raise while answers come in [budget 5s: many
   check "often enough" (!interrupted > 20)
 
 let%test_unit "nothing takes a caller's timeout for an answer [budget 10s: thousands of timeouts]" =
+  (* Defined in a function, it has no module in its name. *)
+  let exception Timeout in
   let folder = Filename.temp_dir "questlog-library" "" in
   let path = Filename.concat folder "work.db" in
   let db = open_ path in
@@ -590,12 +592,13 @@ let%test_unit "a timeout during a rollback is not lost [budget 5s: hundreds of r
         (fun () ->
           for n = 1 to 400 do
             was_raised := false;
-            (* Whatever is still to come arrives during the second [try]. *)
+            (* Whatever is still to come arrives during the second [try], at the latest in the sleep. *)
             try
               (try transaction db (write (0.000001 *. float_of_int (1 + (n mod 100)))) with
               | Timeout -> incr hit
               | Exit -> if !was_raised then incr lost);
-              arm 0.
+              arm 0.;
+              Unix.sleepf 0.
             with Timeout -> ()
           done);
       check "some hit" (!hit > 0);

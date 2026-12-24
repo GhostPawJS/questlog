@@ -18,7 +18,12 @@ type quest = {
 }
 
 type line = { line_id : int; line_due : float option; mutable line_gone : bool }
-type world = { mutable quests : quest list; mutable lines : line list }
+
+type world = {
+  mutable quests : quest list;
+  mutable lines : line list;
+  mutable names : (string * string) list;  (** of tags: normal forms, and as first written *)
+}
 
 type step =
   | Create of string list * float option * float option * int option
@@ -54,6 +59,15 @@ let line world id = List.find_opt (fun l -> l.line_id = id && not l.line_gone) w
 let normal names =
   List.map Tag.normalize names |> List.filter (( <> ) "") |> List.sort_uniq String.compare
 
+(** The normal forms of [names]; a new tag keeps the name it gets first. *)
+let learn world names =
+  List.iter
+    (fun name ->
+      let tag = Tag.normalize name in
+      if not (List.mem_assoc tag world.names) then world.names <- (tag, String.trim name) :: world.names)
+    names;
+  normal names
+
 let rec leads_to world start target =
   start = target
   || List.exists (fun q -> List.mem start q.needs && leads_to world q.id target) world.quests
@@ -82,7 +96,7 @@ let change world ~now = function
           not_before;
           due;
           gone = false;
-          tags = normal tags;
+          tags = learn world tags;
           needs = [];
         }
         :: world.quests
@@ -116,12 +130,15 @@ let change world ~now = function
       match line world id with None -> raise No | Some line -> line.line_gone <- true)
   | Tag (id, names) ->
       let q = quest world id in
-      q.tags <- normal (names @ q.tags)
+      q.tags <- normal (learn world names @ q.tags)
   | Untag (id, names) ->
       let q = quest world id in
-      let names = normal names in
-      q.tags <- List.filter (fun tag -> not (List.mem tag names)) q.tags
-  | Set_tags (id, names) -> (quest world id).tags <- normal names
+      (* As in 0.15.0, blanks within a name count here, unlike everywhere else. *)
+      let plain name = Text.lowercase (String.trim name) in
+      let names = List.map plain names in
+      q.tags <- List.filter (fun tag -> not (List.mem (plain (List.assoc tag world.names)) names)) q.tags
+  | Set_tags (id, names) -> let q = quest world id in
+      q.tags <- learn world names
   | Unlock (from, into) -> unlock world from into
   | Lock (from, into) ->
       List.iter
@@ -363,15 +380,39 @@ let gen_step =
       (1, map2 (fun id ids -> Replace (id, ids)) id (list_size (int_range 0 3) id));
     ]
 
+let show_step step =
+  let ids = Print.list string_of_int and names = Print.list (Printf.sprintf "%S") in
+  let time = function None -> "never" | Some at -> Printf.sprintf "day %g" ((at -. Sample.start) /. Sample.day) in
+  let change = function None -> "as it is" | Some at -> time at in
+  let line = function None -> "no line" | Some id -> Printf.sprintf "line %d" id in
+  match step with
+  | Create (tags, from, due, owner) ->
+      Printf.sprintf "create %s from %s due %s in %s" (names tags) (time from) (time due) (line owner)
+  | Line due -> "new line due " ^ time due
+  | Start id -> Printf.sprintf "start %d" id
+  | Finish id -> Printf.sprintf "finish %d" id
+  | Abandon id -> Printf.sprintf "abandon %d" id
+  | Effort (id, seconds) -> Printf.sprintf "%g s on %d" seconds id
+  | Plan (id, from, due) -> Printf.sprintf "plan %d from %s due %s" id (change from) (change due)
+  | Join (id, owner) -> Printf.sprintf "%d into %s" id (line owner)
+  | Delete id -> Printf.sprintf "delete %d" id
+  | Delete_line id -> Printf.sprintf "delete line %d" id
+  | Tag (id, tags) -> Printf.sprintf "tag %d %s" id (names tags)
+  | Untag (id, tags) -> Printf.sprintf "untag %d %s" id (names tags)
+  | Set_tags (id, tags) -> Printf.sprintf "tags of %d are %s" id (names tags)
+  | Unlock (a, b) -> Printf.sprintf "%d unlocks %d" a b
+  | Lock (a, b) -> Printf.sprintf "%d no longer unlocks %d" a b
+  | Replace (id, blockers) -> Printf.sprintf "only %s unlock %d" (ids blockers) id
+
 let%prop
     "every change does what the model does, and a refused one nothing [budget 20s: 300 histories \
      of up to 40 changes, 32 lists after each]" =
   forall ~count:300
-    ~print:(fun steps -> string_of_int (List.length steps) ^ " steps")
+    ~print:(Print.list show_step)
     Gen.(list_size (int_range 1 40) gen_step)
     (fun steps ->
       Sample.with_db (fun db ->
-          let world = { quests = []; lines = [] } in
+          let world = { quests = []; lines = []; names = [] } in
           List.iteri
             (fun index step ->
               let now = Sample.start +. (float_of_int index *. Sample.day /. 4.) in

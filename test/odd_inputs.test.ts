@@ -326,7 +326,9 @@ test('the status of an answer is stored as it is, and there has to be an answer'
 	equal((await hooks.testHook(db, id, answering({ status: 1e12 }))).delivered, false);
 	equal(hooks.listDeliveries(db)[0]?.httpStatus, 1e12);
 	equal((await hooks.testHook(db, id, answering({ status: null }))).delivered, false);
-	equal(hooks.listDeliveries(db)[0]?.httpStatus, null);
+	// In the order of their next attempts, which chance has a part in.
+	const kept = hooks.listDeliveries(db).map(({ httpStatus }) => httpStatus);
+	deepEqual(new Set(kept), new Set([1e12, null]));
 	await rejects(hooks.testHook(db, id, answering({})), /expected fetch to give a response/);
 	await rejects(hooks.testHook(db, id, { now: NOW, fetch, timeoutMs: odd(5n) }), /timeoutMs/);
 });
@@ -349,4 +351,12 @@ test('bare tools take odd choices as 0.15.0 did', () => {
 	const settle = { action: 'settle_rumor', rumorId: 1, questline: false, quests: [quest] };
 	equal((tools.shapeWorkToolHandler(db, odd(settle)) as { ok: boolean }).ok, true);
 	equal(read.listQuestlines(db, NOW).length, 1);
+});
+
+test('a search answers bad syntax, and hands on any other error as it is', () => {
+	const db = database();
+	const search = (query: string) => tools.searchQuestlogToolHandler(db, { query, fts: true });
+	for (const query of ['*', '"', 'AND']) equal(search(query).ok, false);
+	db.close();
+	throws(() => search('tea'), { name: 'Error', message: 'database is not open' });
 });

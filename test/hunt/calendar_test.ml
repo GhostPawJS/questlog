@@ -203,11 +203,11 @@ let%prop
              (* Only where the clocks skip that time, it is shown up to an hour later. *)
              time >= start && (off = 0. || off <= hour || off >= 23. *. hour))
            found
-      (* And as many as without a zone, but for the last days. *)
+      (* And as many as without a zone, but for the days of the last week that counts. *)
       && abs
            (List.length found
            - List.length (moments rule ~tz:None ~start ~until:(start +. (900. *. day))))
-         <= 1)
+         <= Int.max 1 (List.length rule.days))
 
 let%prop "going on later finds the rest" =
   forall ~count:500 ~print:print_case

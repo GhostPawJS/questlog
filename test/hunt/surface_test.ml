@@ -318,7 +318,9 @@ let%prop "a value given with = or as the next word is the same" =
     Gen.(pair (oneof_list [ "due"; "tag"; "objective" ]) (oneof [ Sample.title; string ]))
     (fun (name, value) ->
       let spec = (Option.get (Commands.find "add")).spec in
-      let parse arguments = Args.parse arguments spec in
+      let parse arguments =
+        match Args.parse arguments spec with parsed -> Ok parsed | exception error -> Error error
+      in
       Args.looks_like_flag value
       || (not (List.exists (fun (flag : Args.argument) -> flag.name = name) spec.flags))
       || parse [ "Title"; "--" ^ name; value ] = parse [ "Title"; "--" ^ name ^ "=" ^ value ])
