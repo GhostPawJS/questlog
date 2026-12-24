@@ -73,13 +73,18 @@ let testHook db id options =
         (Http.test ~transport:(transport options) db id))
 
 let watchQuestlog db options =
-  let tell : Json.t -> Json.t -> unit =
-    [%mel.raw "(options, report) => { options.onTick?.(report); }"]
+  let listener : Json.t -> (Json.t -> unit) Js.Nullable.t =
+    [%mel.raw
+      {|options => {
+	const { onTick } = options;
+	return onTick == null ? null : (report) => { Reflect.apply(onTick, options, [report]); };
+}|}]
   in
-  (* As in 0.15.0, which sent nothing if nobody wanted to hear of it. *)
+  (* As in 0.15.0, which looked for the listener first and sent nothing without one. *)
   let work () =
-    if Json.is_nullish (Json.get options "onTick") then Later.return ()
-    else Later.map (tell options) (tick db options)
+    match Js.Nullable.toOption (listener options) with
+    | None -> Later.return ()
+    | Some tell -> Later.map tell (tick db options)
   in
   Later.start (fun () ->
       let interval =

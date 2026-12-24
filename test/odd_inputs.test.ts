@@ -7,7 +7,8 @@ import { hooks, initQuestlogTables, read, tools, write } from '@ghostpaw/questlo
 
 const odd = (value: unknown) => value as never;
 const DAY = 86_400_000;
-const NOW = 1.8e12;
+// Long past, so that whoever takes the real time instead finds more to do.
+const NOW = 1.7e12;
 const fetch = odd(async () => {
 	throw new Error('nothing may be sent');
 });
@@ -61,7 +62,7 @@ test('what is no list is refused and does not pass for an empty one', () => {
 	refuses(
 		values.flatMap((value) => [
 			(db) => write.replaceUnlocks(db, 4, odd(value)),
-			(db) => write.tagQuest(db, 1, odd(value === 'work' ? null : value)),
+			(db) => write.tagQuest(db, 1, odd(value)),
 			(db) => write.untagQuest(db, 1, odd(value)),
 			(db) => write.replaceQuestTags(db, 1, odd(value)),
 			(db) => write.replaceRepeatableQuestTags(db, 1, odd(value)),
@@ -77,6 +78,10 @@ test('what is no list is refused and does not pass for an empty one', () => {
 		]),
 	);
 	refuses([
+		(db) => write.replaceUnlocks(db, 4, odd('')),
+		(db) => write.replaceRepeatableQuestRewards(db, 1, odd('')),
+		(db) => write.tagQuest(db, 1, odd('')),
+		(db) => write.tagQuest(db, 1, odd(null)),
 		(db) => write.abandonQuestAndSpawnFollowups(db, 1, 'Out', odd(undefined)),
 		(db) => write.abandonQuestAndSpawnFollowups(db, 1, 'Out', odd(quest)),
 		(db) => write.untagQuest(db, 1, odd(undefined)),
@@ -116,6 +121,9 @@ test('some lists may be any iterable, which is read once', () => {
 		read.getQuestDetail(db, spawned?.id ?? 0).rewards.map(({ name }) => name),
 		['Two'],
 	);
+	write.replaceUnlocks(db, 4, odd(new Map()));
+	deepEqual(read.getQuestDetail(db, 4).unlockedByQuestIds, []);
+	write.replaceUnlocks(db, 4, [3]);
 	write.replaceUnlocks(db, 4, odd(undefined));
 	deepEqual(read.getQuestDetail(db, 4).unlockedByQuestIds, []);
 });
@@ -125,7 +133,7 @@ test('what stands for no list or no questline still does', () => {
 	for (const none of [null, undefined, false, '', []])
 		equal(write.createQuest(db, { ...quest, tags: odd(none), rewards: odd(none) }).title, 'Jam');
 	for (const none of [null, undefined, false, 0, '']) {
-		const rumor = write.captureRumor(db, { title: 'Out of jam' });
+		const rumor = write.captureRumor(db, { title: 'Out of jam', now: NOW });
 		const input = { settledAt: NOW, questline: odd(none), quests: [quest] };
 		const settled = write.settleRumor(db, rumor.id, input);
 		equal(settled.questline, null);
@@ -224,7 +232,6 @@ test('proxies are as good as what they stand for', () => {
 	const tags = { action: 'add', target: { kind: 'quest', id: 1 }, tagNames: new Proxy(['z'], {}) };
 	equal((tools.tagWorkToolHandler(db, odd(tags)) as { ok: boolean }).ok, true);
 	deepEqual(read.getQuestDetail(db, 1).tagNames, ['a', 'z']);
-	throws(() => tools.captureRumorTool.handler(db, odd({ title: 'Big', details: 5n })), TypeError);
 	// These read calendar times from a copy, as they always did, and say so.
 	const plan = new Proxy({ action: 'revise_title', questId: 1, title: 'Tea' }, {});
 	equal((tools.planQuestTool.handler(db, odd(plan)) as { ok: boolean }).ok, false);
@@ -263,4 +270,80 @@ test('watching needs a plain interval, and somebody to tell', async () => {
 	await rejects(hooks.watchQuestlog(db, { interval: odd(10n), signal, fetch }));
 	await hooks.watchQuestlog(db, { interval: 5, signal, fetch });
 	deepEqual(stored(db), before);
+});
+
+test('watching looks for the listener before each tick', async () => {
+	const db = database();
+	const controller = new AbortController();
+	let told = 0;
+	const options = {
+		interval: 5,
+		signal: AbortSignal.any([controller.signal, AbortSignal.timeout(3000)]),
+		fetch,
+		onTick: odd(() => {
+			told++;
+			controller.abort();
+		}),
+		clock: () => {
+			options.onTick = odd(undefined);
+			return NOW;
+		},
+	};
+	await hooks.watchQuestlog(db, options);
+	equal(told, 1);
+});
+
+test('tools answer a big integer with invalid input', async () => {
+	const db = database();
+	const before = stored(db);
+	const own = tools.defineQuestlogTool({
+		...tools.captureRumorTool,
+		name: 'own',
+		inputSchema: { type: 'object', properties: {} },
+	});
+	const answers = [
+		tools.captureRumorToolHandler(db, odd({ title: 'Big', now: 5n })),
+		tools.captureRumorTool.handler(db, odd({ title: 'Big', now: 5n })),
+		tools.runQuestTool.handler(db, odd({ action: 5n, questId: 1 })),
+		tools.dueTool.handler(db, odd({ limit: 5n })),
+		tools.planQuestToolHandler(db, odd({ action: 'set_time', questId: 1, dueAt: 5n })),
+		tools.manageHooksTool.handler(db, odd({ action: 'remove', id: 1n })),
+		own.handler(db, odd({ title: 'Big', now: 5n })),
+	];
+	for (const answer of await Promise.all(answers)) {
+		const { ok, error } = answer as { ok: boolean; error?: { code: string } };
+		deepEqual([ok, error?.code], [false, 'invalid_input']);
+	}
+	deepEqual(stored(db), before);
+});
+
+test('the status of an answer is stored as it is, and there has to be an answer', async () => {
+	const db = database();
+	const { id } = hooks.addHook(db, { url: 'https://example.org/wake', now: NOW });
+	const answering = (response: unknown) => ({ now: NOW, fetch: odd(async () => response) });
+	equal((await hooks.testHook(db, id, answering({ status: 1e12 }))).delivered, false);
+	equal(hooks.listDeliveries(db)[0]?.httpStatus, 1e12);
+	equal((await hooks.testHook(db, id, answering({ status: null }))).delivered, false);
+	await rejects(hooks.testHook(db, id, answering({})), /expected fetch to give a response/);
+	await rejects(hooks.testHook(db, id, { now: NOW, fetch, timeoutMs: odd(5n) }), /timeoutMs/);
+});
+
+test('bare tools take odd choices as 0.15.0 did', () => {
+	const db = database();
+	const target = (kind: string) => ({ target: { kind, id: 1 }, detailLevel: 'brief' });
+	const inspect = (kind: string) =>
+		tools.inspectQuestlogItemToolHandler(db, odd(target(kind))) as {
+			ok: boolean;
+			data?: { detailLevel: string };
+		};
+	equal(inspect('rumor').data?.detailLevel, 'brief');
+	equal(inspect('rumour').ok, false);
+	const review = { view: 'quests.open', countBy: '', now: NOW };
+	const { data } = tools.reviewQuestlogToolHandler(db, odd(review)) as {
+		data?: { items: unknown[]; counts?: unknown };
+	};
+	deepEqual([data?.items.length, data?.counts], [4, undefined]);
+	const settle = { action: 'settle_rumor', rumorId: 1, questline: false, quests: [quest] };
+	equal((tools.shapeWorkToolHandler(db, odd(settle)) as { ok: boolean }).ok, true);
+	equal(read.listQuestlines(db, NOW).length, 1);
 });

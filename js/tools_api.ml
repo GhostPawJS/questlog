@@ -15,13 +15,17 @@ let handler (run : Tool.run) : handler =
   | Now run -> fun db input -> Tool.to_json (run db input)
   | Later run -> fun db input -> of_promise (Later.map Tool.to_json (run db input))
 
+(** The answer to input that is no data. *)
+let refuse_data (tool : Tool.tool) input error =
+  let answer = Tool.to_json (Tool.refuse_input tool input [ Fault.message error ]) in
+  match tool.run with Now _ -> answer | Later _ -> of_promise (Later.return answer)
+
 let checked (tool : Tool.tool) : handler =
   let run = handler (Tool.checked tool) in
-  if not tool.calendar then fun db input -> run db (Given.data ~is_copied:false input)
-  else fun db input ->
-    match Given.data ~is_copied:true input with
+  fun db input ->
+    match Given.data ~is_copied:tool.calendar input with
     | input -> run db input
-    | exception error -> Tool.to_json (Tool.refuse_input tool input [ Fault.message error ])
+    | exception error -> refuse_data tool input error
 
 (** The bare handler: it reads calendar times but does not compare the input with the schema, except
     that nothing is written for an action or a kind that does not exist. *)
@@ -38,15 +42,15 @@ let unchecked (tool : Tool.tool) : handler =
            ^ "`."))
   in
   fun db input ->
-    match
-      let input = Given.data ~is_copied:tool.calendar (Given.input input) in
-      if tool.calendar then Moment.normalize input ~now:(Clock.now ()) else input
-    with
-    | exception error -> refuse input (Fault.message error)
+    match Given.data ~is_copied:tool.calendar (Given.input input) with
+    | exception error -> refuse_data tool input error
     | input -> (
-        match if tool.read_only then [] else Json_schema.validate_choices tool.schema input with
-        | [] -> run db input
-        | problems -> refuse input (Text.concat "; " problems))
+        match if tool.calendar then Moment.normalize input ~now:(Clock.now ()) else input with
+        | exception error -> refuse input (Fault.message error)
+        | input -> (
+            match if tool.read_only then [] else Json_schema.validate_choices tool.schema input with
+            | [] -> run db input
+            | problems -> refuse input (Text.concat "; " problems)))
 
 let definition (tool : Tool.tool) =
   Json.record
@@ -259,6 +263,7 @@ let defineQuestlogTool tool =
           | _ -> []
           | exception error -> [ Fault.message error ])
       | problems -> problems
+      | exception error -> [ Fault.message error ]
     in
     match problems with
     | [] -> run db input

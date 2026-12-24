@@ -1,16 +1,16 @@
 {
 	"size": {
 		"full": {
-			"minBytes": 250496,
-			"gzipBytes": 72448
+			"minBytes": 250752,
+			"gzipBytes": 72512
 		},
 		"tools": {
-			"minBytes": 236160,
-			"gzipBytes": 70144
+			"minBytes": 236416,
+			"gzipBytes": 70272
 		},
 		"read-write": {
-			"minBytes": 236096,
-			"gzipBytes": 70144
+			"minBytes": 236352,
+			"gzipBytes": 70272
 		},
 		"mcp": {
 			"minBytes": 195584,

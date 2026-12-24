@@ -29,8 +29,8 @@ let post : fetch -> string -> Json.t -> string -> float -> answer Js.Promise.t =
 
 let outcome { status; error } =
   match (Js.Nullable.toOption status, Js.Nullable.toOption error) with
-  | Some status, None -> Delivery.Status (int_of_float status)
-  | Some status, Some error -> Broken_off (int_of_float status, error)
+  | Some status, None -> Delivery.Status (Num.to_int status)
+  | Some status, Some error -> Broken_off (Num.to_int status, error)
   | None, error -> Failed (Option.value error ~default:"NetworkError")
 
 external all : 'a Js.Promise.t array -> 'a array Js.Promise.t = "all" [@@mel.scope "Promise"]

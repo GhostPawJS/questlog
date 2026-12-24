@@ -47,9 +47,11 @@ let plain_number name value =
 let default fallback value = if Json.is_undefined value then fallback else value
 
 let nullable encode = function Some value -> encode value | None -> Json.null
+let spread : Json.t -> Json.t = [%mel.raw "value => [...value]"]
 
-(** Everything an iterable has, taken once. Only some lists may be one: the others are arrays. *)
-let each : Json.t -> Json.t = [%mel.raw "value => [...value]"]
+(** Everything an iterable has, taken once. Only some lists may be one: the others are arrays. A
+    text is none, although it can be spread: the empty one would replace everything with nothing. *)
+let each value = if Json.is_text value then mistake "a list" value else spread value
 
 let tags value = Decode.to_list (Decode.to_text "tag") "tags" value
 
