@@ -15,11 +15,18 @@ let refusing run =
   | value -> value
   | exception Opening.Refused { message; _ } -> raise (Error message)
 
-let open_ path = refusing (fun () -> fst (Opening.create path))
+(* SQLite and the system would stop reading at the NUL and take another file. *)
+let refusing_nul path = if String.contains path '\000' then raise (Error "The path must not contain null bytes.")
+
+let open_ path =
+  refusing_nul path;
+  refusing (fun () -> fst (Opening.create path))
+
 let close = Opening.close
 let with_open path run = Opening.closing (open_ path) run
 
 let with_snapshot path run =
+  refusing_nul path;
   if path = Opening.memory then with_open path run else refusing (fun () -> Opening.read path run)
 
 let transaction = Db.transaction

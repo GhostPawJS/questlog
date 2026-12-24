@@ -42,7 +42,6 @@ type t = {
 type mode = Write | Read
 
 let connect path mode =
-  if String.contains path '\000' then Fault.other "The path must not contain null bytes.";
   let handle = sqlite_open path (match mode with Write -> 0 | Read -> 1) in
   { handle; statements = Hashtbl.create 32; depth = 0; patient = false; is_open = true }
 

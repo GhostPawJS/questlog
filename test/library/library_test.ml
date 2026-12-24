@@ -252,6 +252,16 @@ let%test_unit "what cannot be done raises what the interface says" =
         ~finally:(fun () -> Sys.remove path)
         (fun () -> fails (function Storage (26, _) -> true | _ -> false) (fun () -> open_ path)))
 
+let%test_unit "a path with a NUL is refused, and no other file is made or read for it" =
+  let folder = Filename.temp_dir "questlog-library" "" in
+  let path = Filename.concat folder "a" in
+  fails (refused "The path must not contain null bytes.") (fun () -> open_ (path ^ "\000b"));
+  check "nothing was made" (Sys.readdir folder = [||]);
+  with_open path ignore;
+  fails (refused "The path must not contain null bytes.") (fun () -> with_snapshot (path ^ "\000b") ignore);
+  Sys.remove path;
+  Sys.rmdir folder
+
 let%test_unit "a file is created, read without a trace, and written atomically" =
   let folder = Filename.temp_dir "questlog-library" "" in
   let path = Filename.concat folder "deep/work.db" in
