@@ -56,6 +56,9 @@ let is_text value = Js.typeof value = "string"
 (** Big integers as numbers: callers read ids that way. *)
 let plain : t -> t = [%mel.raw "value => (typeof value === 'bigint' ? Number(value) : value)"]
 
+(** A copy of what a record holds itself, without what it inherits. *)
+let own : t -> t = [%mel.raw "value => ({ ...value })"]
+
 let is_number value = Js.typeof value = "number"
 let is_boolean value = Js.typeof value = "boolean"
 let is_container value = Js.typeof value = "object" && not (is_null value)

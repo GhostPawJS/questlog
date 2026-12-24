@@ -28,6 +28,10 @@ let plain value = value
 let is_number = function Number _ -> true | _ -> false
 let is_boolean = function Boolean _ -> true | _ -> false
 let is_array = function List _ -> true | _ -> false
+
+(** What a record holds itself: here, all of it. *)
+let own (value : t) = value
+
 let is_object = function Record _ -> true | _ -> false
 let is_container = function List _ | Record _ -> true | _ -> false
 let is_true value = value = Boolean true

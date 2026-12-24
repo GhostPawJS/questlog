@@ -1,6 +1,7 @@
 // Gives every argument and every field of every npm function and tool all kinds of odd values, and
 // compares what is returned and stored with the last TypeScript release:
 //   node test/parity/odd_inputs.mjs <built checkout of 0.15.0> [part of a name]
+// Each object is also given as a proxy and as an instance that inherits all its fields.
 // The new build may refuse more, and then has to leave the data alone. It must not return, change
 // or accept anything that the release did not.
 import crypto from 'node:crypto';
@@ -106,20 +107,21 @@ async function answer(side, call) {
 	copyFileSync(seeds[side], path);
 	const db = new DatabaseSync(path);
 	db.exec('PRAGMA journal_mode=MEMORY; PRAGMA synchronous=OFF');
-	const before = dump(db);
+	sent = [];
+	const before = `${dump(db)}\nsent []`;
 	drawn = 0;
 	let isAccepted = true;
 	let result;
 	try {
 		const value = await call(libraries[side], db);
 		result = show(value);
-		// Tools tell their errors, and the release told none at all for unknown actions.
+		// Tools tell their errors.
 		if (value?.ok === false) isAccepted = false;
 	} catch (error) {
 		isAccepted = false;
 		result = String(error);
 	}
-	const after = dump(db);
+	const after = `${dump(db)}\nsent ${show(sent)}`;
 	const isOpen = db.isTransaction;
 	db.close();
 	return { isAccepted, result, after, isChanged: before !== after, isOpen };
@@ -135,17 +137,21 @@ function tell(name, old, now) {
 	console.log(`${name}\n  old ${cut(old)}\n  new ${cut(now)}`);
 }
 
+// What the calls have sent.
+let sent = [];
+
 const counts = { same: 0, refused: 0, kept: 0, wrong: 0 };
 const wrong = new Map();
 
-async function compare(name, call) {
+// What the types allow must not be refused either.
+async function compare(name, call, isValid = false) {
 	if (!name.includes(part)) return;
 	const old = await answer(0, call);
 	const now = await answer(1, call);
 	const isSame = old.after === now.after && old.isOpen === now.isOpen;
 	if (isSame && old.isAccepted === now.isAccepted && (!old.isAccepted || old.result === now.result))
 		counts.same++;
-	else if (!now.isAccepted && !now.isChanged && !now.isOpen)
+	else if (!now.isAccepted && !now.isChanged && !now.isOpen && !(isValid && old.isAccepted))
 		counts[old.isAccepted ? 'refused' : 'kept']++;
 	else {
 		counts.wrong++;
@@ -189,6 +195,8 @@ const values = {
 	hole: () => new Array(1),
 };
 
+const views = { proxy: (value) => new Proxy(value, {}), instance: (value) => Object.create(value) };
+
 const copy = (value) => {
 	if (Array.isArray(value)) return value.map(copy);
 	if (value === null || typeof value !== 'object') return value;
@@ -213,7 +221,7 @@ const changed = (value, path, make) => {
 
 /** Calls [run] with each argument and each field of it replaced, left out, or as it is. */
 async function vary(name, args, optional, run) {
-	await compare(`${name} =as it is`, (library, db) => run(library, db, copy(args)));
+	await compare(`${name} =as it is`, (library, db) => run(library, db, copy(args)), true);
 	for (let count = 0; count < args.length; count++)
 		await compare(`${name} =${count} arguments`, (library, db) =>
 			run(library, db, copy(args).slice(0, count)),
@@ -226,6 +234,20 @@ async function vary(name, args, optional, run) {
 			await compare(`${name} ${path.join('.')} =left out`, (library, db) =>
 				run(library, db, changed(args, path)),
 			);
+		const given = path.reduce((value, key) => value?.[key], args);
+		if (given !== null && typeof given === 'object')
+			for (const [label, view] of Object.entries(views))
+				if (!Array.isArray(given) || label === 'proxy')
+					await compare(
+						`${name} ${path.join('.')} =${label}`,
+						(library, db) =>
+							run(
+								library,
+								db,
+								changed(args, path, () => view(copy(given))),
+							),
+						true,
+					);
 		// Without a [fetch] of its own, a tick would go to the network.
 		const isNetwork = path.at(-1) === 'fetch';
 		for (const [label, make] of Object.entries(values))
@@ -289,7 +311,10 @@ const settlement = {
 	questline: { title: 'T', description: 'd', startsAt: NOW, dueAt: NOW + 1 },
 	quests: [{ ...small, questlineId: 2, createdAt: NOW, tags: ['a'], rewards: [reward] }],
 };
-const fetch = async () => ({ status: 200 });
+const fetch = async (url, { headers, body }) => {
+	sent.push([url, headers, body]);
+	return { status: 200 };
+};
 const tick = { now: NOW, dryRun: false, timeoutMs: 5, claim: 'c', within: '1d', fetch };
 const target = { url: 'http://127.0.0.1/x', tag: 'a', events: ['quest.due'], minGap: 1 };
 
@@ -465,13 +490,17 @@ for (const [namespace, calls] of Object.entries(functions))
 		);
 for (const [name, inputs] of Object.entries(tools))
 	for (const input of inputs) {
+		// The bare functions of the release answer nothing for an unknown action.
 		const label = `${name} ${input.action ?? input.view ?? input.target?.kind ?? ''}`;
 		await vary(`${label} tool`, [input], [], (library, db, given) =>
 			library.tools[`${name}Tool`].handler(db, ...given),
 		);
 		if (libraries[0].tools[`${name}ToolHandler`])
-			await vary(`${label} bare`, [input], [], (library, db, given) =>
-				library.tools[`${name}ToolHandler`](db, ...given),
+			await vary(
+				`${label} bare`,
+				[input],
+				[],
+				(library, db, given) => library.tools[`${name}ToolHandler`](db, ...given) ?? { ok: false },
 			);
 	}
 rmSync(folder, { recursive: true });

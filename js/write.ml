@@ -109,8 +109,8 @@ let settleRumor db id input =
   let questline = Json.get input "questline" and quests = Json.get input "quests" in
   Encode.settlement
     (Rumor.settle db id
-       (if Json.is_truthy questline then Some (Decode.questline questline) else None)
-       (Decode.whole_list Decode.quest "quests" quests)
+       (if Json.is_truthy questline then Some (Decode.questline (Json.own questline)) else None)
+       (Decode.whole_list Given.(own Decode.quest) "quests" quests)
        ~now:(Decode.time input "settledAt" ~default:(Clock.now ())))
 
 (* {1 Tags} *)

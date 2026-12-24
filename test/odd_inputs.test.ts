@@ -216,3 +216,51 @@ test('tools refuse what is no list and what is no data', () => {
 		}
 	}
 });
+
+test('proxies are as good as what they stand for', () => {
+	const db = database();
+	const input = new Proxy({ title: 'Bread', details: 'none' }, {});
+	equal((tools.captureRumorTool.handler(db, input) as { ok: boolean }).ok, true);
+	const tags = { action: 'add', target: { kind: 'quest', id: 1 }, tagNames: new Proxy(['z'], {}) };
+	equal((tools.tagWorkToolHandler(db, odd(tags)) as { ok: boolean }).ok, true);
+	deepEqual(read.getQuestDetail(db, 1).tagNames, ['a', 'z']);
+	throws(() => tools.captureRumorTool.handler(db, odd({ title: 'Big', details: 5n })), TypeError);
+	// These read calendar times from a copy, as they always did, and say so.
+	const plan = new Proxy({ action: 'revise_title', questId: 1, title: 'Tea' }, {});
+	equal((tools.planQuestTool.handler(db, odd(plan)) as { ok: boolean }).ok, false);
+});
+
+test('what follow-ups and settlements inherit does not count', () => {
+	const db = database();
+	class Item {
+		title = 'Own';
+		objective = 'Own';
+		get dueAt() {
+			return NOW;
+		}
+		get tags() {
+			return ['inherited'];
+		}
+	}
+	const settled = write.settleRumor(db, 1, {
+		settledAt: NOW,
+		questline: new Item(),
+		quests: [new Item()],
+	});
+	const { followupQuests } = write.abandonQuestAndSpawnFollowups(db, 1, 'Out', [new Item()], NOW);
+	equal(settled.questline?.dueAt, null);
+	for (const { id } of [...settled.quests, ...followupQuests]) {
+		const { dueAt, tagNames } = read.getQuestDetail(db, id);
+		deepEqual([dueAt, tagNames], [null, []]);
+	}
+});
+
+test('watching needs a plain interval, and somebody to tell', async () => {
+	const db = database();
+	hooks.addHook(db, { url: 'https://example.org/wake', now: NOW - 9 * DAY });
+	const before = stored(db);
+	const signal = AbortSignal.timeout(50);
+	await rejects(hooks.watchQuestlog(db, { interval: odd(10n), signal, fetch }));
+	await hooks.watchQuestlog(db, { interval: 5, signal, fetch });
+	deepEqual(stored(db), before);
+});

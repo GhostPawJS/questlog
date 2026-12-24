@@ -98,6 +98,7 @@ let quest input : Work.draft =
   }
 
 let followup input : Work.followup =
+  let input = Json.own input in
   { quest = quest input; unlocks_parent = flag input "unlocksParent" }
 
 let plan input : Quest.plan =

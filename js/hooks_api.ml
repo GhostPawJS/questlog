@@ -76,12 +76,15 @@ let watchQuestlog db options =
   let tell : Json.t -> Json.t -> unit =
     [%mel.raw "(options, report) => { options.onTick?.(report); }"]
   in
+  (* As in 0.15.0, which sent nothing if nobody wanted to hear of it. *)
+  let work () =
+    if Json.is_nullish (Json.get options "onTick") then Later.return ()
+    else Later.map (tell options) (tick db options)
+  in
   Later.start (fun () ->
-      let interval = Option.value (Decode.number options "interval") ~default:60. in
+      let interval =
+        Option.value (Decode.field Given.plain_number options "interval") ~default:60.
+      in
       if not (Num.is_finite interval && interval >= 5.) then
         Fault.other "Interval must be at least 5 seconds"
-      else
-        Http.repeat
-          (fun () -> Later.map (tell options) (tick db options))
-          interval
-          (signal_of (Json.get options "signal")))
+      else Http.repeat work interval (signal_of (Json.get options "signal")))

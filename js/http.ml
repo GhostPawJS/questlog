@@ -23,7 +23,7 @@ let post : fetch -> string -> Json.t -> string -> float -> answer Js.Promise.t =
 		error = isKnown ? cause.name : 'NetworkError';
 	}
 	// What is no response at all is the caller's mistake.
-	if (!error && typeof status !== 'number') throw new TypeError('expected fetch to give a response');
+	if (!error && status === undefined) throw new TypeError('expected fetch to give a response');
 	return { status, error };
 }|}]
 

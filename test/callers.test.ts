@@ -55,8 +55,10 @@ test('inputs may be instances whose fields are getters', () => {
 	const quest = write.createQuest(db, new Input());
 	deepEqual(read.getQuestDetail(db, quest.id).tagNames, ['home']);
 	const rumor = write.captureRumor(db, new Input());
-	const settled = write.settleRumor(db, rumor.id, { settledAt: 1, quests: [new Input()] });
-	equal(settled.quests[0]?.title, 'Water the plants');
+	equal(rumor.title, 'Water the plants');
+	// Settling copies the quests, and a copy has none of these fields.
+	throws(() => write.settleRumor(db, rumor.id, { settledAt: 1, quests: [new Input()] }), /title/);
+	equal(read.getRumorDetail(db, rumor.id).settledAt, null);
 });
 
 test('an id that no database has is an answer, not an exception', () => {

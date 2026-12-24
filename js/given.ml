@@ -14,6 +14,9 @@ let input value = if Json.is_nullish value then mistake "an object" value else v
 (** Options that may be left out, but are not [null]. *)
 let options value = if Json.is_null value then mistake "an object" value else value
 
+(** For the records that 0.15.0 copied before it read them. *)
+let own read value = read (Json.own value)
+
 (* {1 Times} *)
 
 (** The moment of a change: now if it is [undefined] or [null]. *)
@@ -50,12 +53,12 @@ let each : Json.t -> Json.t = [%mel.raw "value => [...value]"]
 
 let tags value = Decode.to_list (Decode.to_text "tag") "tags" value
 
-(** The input of a tool, which has to be data that can be written as JSON: no functions, iterators
-    or big integers. *)
-let data : Json.t -> Json.t =
+(** The input of a tool, which has to have a JSON form. Tools that read calendar times get a copy of
+    what it holds itself. *)
+let data : is_copied:bool -> Json.t -> Json.t =
   [%mel.raw
-    {|input => {
-	if (input == null) throw new TypeError('expected an object; received ' + input);
-	JSON.stringify(structuredClone(input));
-	return input;
+    {|(isCopied, input) => {
+	const data = isCopied ? structuredClone(input) : input;
+	JSON.stringify(data);
+	return data;
 }|}]
