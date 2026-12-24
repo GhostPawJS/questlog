@@ -16,9 +16,9 @@ The format follows Keep a Changelog 1.1.0. Dates use YYYY-MM-DD.
 - Lists, reviews, `due` and `tick` are many times faster on large databases.
 - `show rumor:1`, `show questline:1` and `show repeatable:1` print the item itself.
 - The npm library refuses numbers given as text in input objects, which its types never allowed.
-- Where the npm library or a tool expects a list, anything else is refused before anything is written, texts included. 0.15.0 ignored some of it, took the letters of a text for entries, or lost the old entries. `tagQuest`, `replaceUnlocks` and `replaceRepeatableQuestRewards` still take other iterables, such as a `Set`. What stood for no list still does: `null` for `replaceUnlocks`, and `null`, `false` or `''` for optional lists such as the `tags` of a new quest.
+- Where the npm library or a tool expects a list, anything else is refused before anything is written, texts included. 0.15.0 ignored some of it, took the letters of a text for entries, or lost the old entries. `tagQuest`, `replaceUnlocks` and `replaceRepeatableQuestRewards` still take other iterables, such as a `Set`. What stood for no list still does: `null` for `replaceUnlocks`, and `null`, `false`, `0` or `''` for optional lists such as the `tags` of a new quest.
 - The functions of the npm library refuse times given as text or objects, such as a `Date`. Reads, `spawnDueRepeatableQuests`, `tickQuestlog` and `testHook` also refuse big integers.
-- Tools answer big integers in their input with `invalid_input`. 0.15.0 threw or took them.
+- Tools answer big integers in their input with `invalid_input`. 0.15.0 threw or took them. `manageHooksTool.handler` now always answers with a promise, as its type says, also for input it refuses.
 - Tool inputs that cannot be decoded are reported as invalid input instead of an internal error.
 - `watch` ends when nobody reads its output any more.
 - The native binaries send webhooks through libcurl and, like the npm package, use no proxy. They take a final answer that follows an interim one, such as `100 Continue`. They also accept answers with bare line feeds or very long headers. In host names outside ASCII they only fold case and full-width letters, and they do not check names that begin with `xn--`.

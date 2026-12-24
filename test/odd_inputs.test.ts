@@ -310,6 +310,8 @@ test('tools answer a big integer with invalid input', async () => {
 		tools.manageHooksTool.handler(db, odd({ action: 'remove', id: 1n })),
 		own.handler(db, odd({ title: 'Big', now: 5n })),
 	];
+	const kinds = answers.map((answer) => answer instanceof Promise);
+	deepEqual(kinds, [false, false, false, false, false, true, false]);
 	for (const answer of await Promise.all(answers)) {
 		const { ok, error } = answer as { ok: boolean; error?: { code: string } };
 		deepEqual([ok, error?.code], [false, 'invalid_input']);
@@ -324,6 +326,7 @@ test('the status of an answer is stored as it is, and there has to be an answer'
 	equal((await hooks.testHook(db, id, answering({ status: 1e12 }))).delivered, false);
 	equal(hooks.listDeliveries(db)[0]?.httpStatus, 1e12);
 	equal((await hooks.testHook(db, id, answering({ status: null }))).delivered, false);
+	equal(hooks.listDeliveries(db)[0]?.httpStatus, null);
 	await rejects(hooks.testHook(db, id, answering({})), /expected fetch to give a response/);
 	await rejects(hooks.testHook(db, id, { now: NOW, fetch, timeoutMs: odd(5n) }), /timeoutMs/);
 });
