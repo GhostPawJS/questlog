@@ -533,28 +533,28 @@ Node 24.14 and 10,000 quests in a file, next to release 0.15.0 (`test/parity/spe
 
 | Operation | 0.15.0 | npm package | OCaml library |
 |---|---:|---:|---:|
-| `createQuest` | 0.51 | 0.45 | 0.34 |
-| `getQuestDetail` | 0.16 | 0.08 | 0.02 |
-| `searchQuestlog`, one matching quest | 0.18 | 0.07 | 0.05 |
-| `searchQuestlog`, about 2,300 matching quests | 11.0 | 9.5 | 5.8 |
-| `listActiveQuests`, about 7,600 quests | 107 | 86 | 42 |
-| `listOverdueQuests` | 79 | 9.5 | 6.0 |
-| `listScheduledForDay` | 77 | 0.08 | 0.05 |
-| `spawnDueRepeatableQuests` | 84 | 0.70 | 0.19 |
-| `due` (tool) | 150 | 2.0 | 0.75 |
-| `tick` | 362 | 12 | 11 |
-| MCP `tools/call` search | 0.33 | 0.24 | 0.16 |
+| `createQuest` | 0.20 | 0.18 | 0.13 |
+| `getQuestDetail` | 0.07 | 0.04 | 0.01 |
+| `searchQuestlog`, one matching quest | 0.06 | 0.03 | 0.03 |
+| `searchQuestlog`, about 2,300 matching quests | 6.2 | 5.5 | 3.5 |
+| `listActiveQuests`, about 7,600 quests | 50 | 40 | 20 |
+| `listOverdueQuests` | 77 | 9.5 | 5.9 |
+| `listScheduledForDay` | 77 | 0.07 | 0.04 |
+| `spawnDueRepeatableQuests` | 62 | 0.32 | 0.12 |
+| `due` (tool) | 98 | 0.90 | 0.54 |
+| `tick` | 203 | 8.0 | 5.7 |
+| MCP `tools/call` search | 0.07 | 0.05 | 0.04 |
 
 Whole commands, start included, on the same database:
 
 | Command | 0.15.0 | npm package | native binary |
 |---|---:|---:|---:|
-| `--version` | 83 | 77 | 8 |
-| `add` | 124 | 119 | 15 |
-| `search` | 96 | 91 | 9 |
-| `list --limit 20` | 293 | 227 | 68 |
-| `due --within 7d` | 357 | 154 | 16 |
-| `tick --dry-run` | 978 | 193 | 34 |
+| `--version` | 55 | 53 | 5.4 |
+| `add` | 45 | 45 | 5.8 |
+| `search` | 48 | 45 | 5.3 |
+| `list --limit 20` | 173 | 144 | 44 |
+| `due --within 7d` | 177 | 69 | 7.2 |
+| `tick --dry-run` | 452 | 87 | 16 |
 
 A list or library search returns every match, with a highlighted snippet in the
 case of the search, so what matches the whole log pays for building all of it.
